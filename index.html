@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#0b2030">
 <link rel="manifest" href="manifest.json">
+<meta name="screen-orientation" content="any">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -344,6 +345,7 @@ body::after{content:"A SITECLUB PROJECT";position:fixed;left:50%;top:50%;transfo
 </style>
 <script src="logo.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}</script>
 <script>
   // === KONEKSI KE SUPABASE ===
   const supabaseUrl = 'https://zyqzfyflbijwnleeunsw.supabase.co';
@@ -549,6 +551,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid color-mix(in srgb,var(
 @media (max-width:820px){#welcome{top:calc(env(safe-area-inset-top,0px) + 64px);left:12px;right:12px;width:auto;animation-name:wlInM}#welcome.out{animation-name:wlOut}}
 @media (prefers-reduced-motion:reduce){#welcome,#welcome .wl-ic{animation:none}}
 </style>
+<style>@media (orientation:landscape){html{-webkit-text-size-adjust:100%}body{min-height:100vh}}</style>
 </head>
 <body>
 <script src="splash.js"></script>
@@ -651,8 +654,22 @@ async function retrySync(){
   if(!SYNC.ready){setBadge('busy','Menyambungkan ulang...');await bootData();render();if(!SYNC.ready){SYNC.fail=true;setBadge('err','✕ Masih belum tersambung. Cek internet / login ulang. Data di layar BELUM tersimpan.')}else await syncNow();return}
   await syncNow();
 }
+function shrinkWarn(bad){
+  if(document.getElementById('shrinkbox'))return;
+  const nm={orders:'Order',inv:'Invoice',tx:'Transaksi',cust:'Pelanggan'};
+  const o=document.createElement('div');o.id='shrinkbox';
+  o.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;padding:20px;max-width:440px;font:14px/1.5 system-ui"><h3 style="margin:0 0 8px;font-size:17px">⚠ Penyimpanan dihentikan demi keamanan</h3><p style="margin:0 0 8px">Data di perangkat ini jauh lebih sedikit dari data di database:</p><ul style="margin:0 0 10px;padding-left:18px">'+bad.map(b=>'<li><b>'+nm[b.k]+'</b>: database '+b.sv+' → perangkat ini '+b.nv+'</li>').join('')+'</ul><p style="margin:0 0 14px">Kemungkinan halaman ini usang. Data di database <b>tidak diubah</b>. Pilih <b>Muat ulang data</b> (disarankan) untuk mengambil data terbaru.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button id="shk-dl" style="padding:9px 12px;border-radius:8px;border:1px solid #ccc;background:#fff">Unduh data perangkat ini</button><button id="shk-ok" style="padding:9px 12px;border-radius:8px;border:0;background:#1a56db;color:#fff;font-weight:600">Muat ulang data</button></div></div>';
+  document.body.appendChild(o);
+  o.querySelector('#shk-dl').onclick=()=>{try{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='punggawa-lokal-'+Date.now()+'.json';a.click()}catch(e){}};
+  o.querySelector('#shk-ok').onclick=async()=>{try{localStorage.removeItem(RESCUE_KEY)}catch(e){}
+    try{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()))}}catch(e){}
+    try{if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}
+    location.reload()};
+}
 async function syncNow(){
   if(!S)return;
+  if(SYNC.blocked)return;
   if(!SYNC.ready){SYNC.fail=true;rescueSave();setBadge('warn','⚠ Belum tersambung ke database — data BELUM tersimpan. Cadangan darurat disimpan di browser ini.');return}
   if(SYNC.busy){SYNC.again=true;return}
   SYNC.busy=true;SYNC.pend=false;
@@ -670,6 +687,16 @@ async function syncNow(){
         const sj=jj(sm[k]);if(sj===SYNC.snap[k]||sj===jj(S[k]))return;
         let base;try{base=SYNC.snap[k]===undefined?(Array.isArray(sm[k])?[]:{}):JSON.parse(SYNC.snap[k])}catch(e){base=undefined}
         S[k]=mergeVal(base,S[k],sm[k],0);merged=true});
+      /* PENGAMAN: jangan timpa data server bila data penting tiba-tiba menyusut (perangkat usang / restore file lama) */
+      if(!SYNC.allowShrink){
+        const bad=[];
+        ['orders','inv','tx','cust'].forEach(k=>{
+          if(!dirty.includes(k))return;
+          const sv=Array.isArray(sm[k])?sm[k].length:null,nv=Array.isArray(S[k])?S[k].length:0;
+          if(sv!==null&&sv-nv>=5&&nv<sv*0.9)bad.push({k,sv,nv});
+        });
+        if(bad.length){SYNC.blocked=bad;SYNC.busy=false;SYNC.again=false;rescueSave();shrinkWarn(bad);setBadge('err','✕ Penyimpanan DIBLOKIR: data akan menyusut drastis');return}
+      }
       const rows=dirty.map(k=>({key:k,value:S[k],client:SYNC.client,_j:jj(S[k])}));
       const {error}=await supabaseClient.from('app_state').upsert(rows.map(r=>({key:r.key,value:r.value,client:r.client})),{onConflict:'key'});
       if(error)throw error;
@@ -1350,7 +1377,12 @@ A.expCsv=()=>{const [a,b]=range(U.jper,U.ja,U.jb);const R=jurRows(txIn(a,b).sort
   saveFile('jurnal-'+a+'_'+b+'.csv',['Tanggal,Keterangan,Ref,Akun debit,Akun kredit,Debit,Kredit',...R.map(r=>[r.t.tgl,q(r.t.ket),r.t.ref,q(r.d),q(r.k),r.t.jml,r.t.jml].join(','))].join('\n'))};
 A.clearDemo=()=>{S.orders=[];S.cust=[];S.tx=[];S.inv=[];S.att={};S.rem={};S.emps=S.emps.map(e=>e);S.demo=false;save();render();toast('Data contoh dihapus. Daftar karyawan dipertahankan, ubah sesuai tim Anda.')};
 A.backup=()=>saveFile('cadangan-awal-jaya-jaya-'+TODAY+'.json',JSON.stringify(S));
-A.restore=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.orders||!d.tx)throw 0;S=d;mig();save();render();toast('Data dipulihkan')}catch(e){toast('File cadangan tidak valid')}})};i.click()};
+A.restore=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.orders||!d.tx)throw 0;
+  const last=a=>(a||[]).reduce((m,x)=>{const v=String(x.tgl||x.tanggal||x.date||'');return v>m?v:m},'')||'-';
+  const msg='PULIHKAN DATA dari file ini?\n\nFile: Order '+d.orders.length+' (terbaru '+last(d.orders)+'), Transaksi '+d.tx.length+'\nSekarang: Order '+S.orders.length+' (terbaru '+last(S.orders)+'), Transaksi '+S.tx.length+'\n\nData sekarang akan DIGANTI. Cadangan data sekarang diunduh otomatis lebih dulu.';
+  if(!confirm(msg))return;
+  try{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sebelum-pulihkan-'+Date.now()+'.json';a.click()}catch(e){}
+  S=d;SYNC.allowShrink=true;mig();save();render();setTimeout(()=>{SYNC.allowShrink=false},4000);toast('Data dipulihkan')}catch(e){toast('File cadangan tidak valid')}})};i.click()};
 
 </script>
 
@@ -2952,7 +2984,7 @@ V.hapusdata=()=>{
  <p style="margin:10px 0;color:var(--muted);font-size:13px">Saat ini: ${n('orders')} order, ${n('cust')} pelanggan, ${n('inv')} invoice, ${n('tx')} transaksi.<br>Yang tetap ada: pengaturan usaha, kop dokumen, rekening, daftar karyawan, dan akun login.<br>Cadangan data otomatis diunduh sebelum dihapus.</p>
  <button class="btn del" data-act="hdAsk">Hapus semua data...</button></div>`};
 A.hdAsk=()=>modal(`<h2 style="font-size:20px">Hapus semua data?</h2><div class="info">Tindakan ini tidak bisa dibatalkan. Ketik <b>HAPUS SEMUA</b> di bawah untuk melanjutkan.</div><label class="f"><input id="hdc" autocomplete="off" autocapitalize="characters" placeholder="HAPUS SEMUA"></label><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Batal</button><button class="btn del" data-act="hdGo">Hapus semua data</button></div>`);
-A.hdGo=()=>{if((($('#hdc')||{}).value||'').trim().toUpperCase()!=='HAPUS SEMUA'){toast('Ketik HAPUS SEMUA dulu');return}
+A.hdGo=()=>{if((($('#hdc')||{}).value||'').trim().toUpperCase()!=='HAPUS SEMUA'){toast('Ketik HAPUS SEMUA dulu');return}SYNC.allowShrink=true;setTimeout(()=>{SYNC.allowShrink=false},15000);
  try{A.backup()}catch(e){console.error(e)}
  const keep=['set','emps','users','tab','demo'];
  Object.keys(S).forEach(k=>{if(keep.includes(k))return;const v=S[k];if(Array.isArray(v))S[k]=[];else if(v&&typeof v==='object')S[k]={}});
@@ -3643,7 +3675,7 @@ setInterval(async()=>{try{
 </script>
 <script>
 /* Pemberitahuan "aplikasi diperbarui": tampil SEKALI per pengguna per perangkat. Ganti NOTE_VER untuk menampilkan lagi. */
-{const NOTE_VER='v4';
+{const NOTE_VER='v5';
  A.reloadNow=async()=>{try{await syncNow()}catch(e){}
   try{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()))}}catch(e){}
   try{if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}
@@ -3655,7 +3687,7 @@ setInterval(async()=>{try{
   let done=false;try{done=!!localStorage.getItem(key)}catch(e){}
   clearInterval(tm);if(done)return;
   try{localStorage.setItem(key,'1')}catch(e){}
-  modal(`<h2 style="font-size:20px">Aplikasi baru saja diperbarui</h2><div class="info">Pembaruan ini memperbaiki <b>absensi yang kadang tidak tercatat</b> (absen kini diblokir dengan pesan jelas jika akun belum tersambung ke data karyawan, dan tanggal absen otomatis mengikuti hari ini), serta <b>tampilan Absensi dan Rekap Absensi di HP</b> yang sebelumnya terpotong.<br><br>Mohon <b>muat ulang halaman</b> sekarang agar pembaruan terpasang. Jika absen Anda pernah tidak muncul, <b>keluar lalu masuk lagi</b> setelah memuat ulang.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Nanti</button><button class="btn pri" data-act="reloadNow">Muat ulang sekarang</button></div>`)
+  modal(`<h2 style="font-size:20px">Pembaruan tersedia</h2><div class="info">Pembaruan ini menambahkan <b>pengaman data</b> (data Order/Invoice/Transaksi tidak akan tertimpa data lama dari perangkat yang usang) dan <b>layar bisa berputar otomatis</b> saat HP dimiringkan.<br><br>Mohon <b>muat ulang</b> sekarang agar pembaruan terpasang.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Nanti</button><button class="btn pri" data-act="reloadNow">Unduh pembaruan &amp; muat ulang</button></div>`)
  }catch(e){console.error(e)}},1500)}
 </script>
 <script>
