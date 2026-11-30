@@ -54,7 +54,7 @@ function calc(r){
  return r}
 function build(e,mo,extra){
  const a=absOf(e.id,mo),l=lbrOfMo(e.id,mo),c=cfg();
- return calc({st:'Draft',eid:e.id,nama:e.nama,jab:e.jabatan||'',gp:gj(e),hk:a.hk,h:a.h,tl:a.tl,iz:a.iz,sk:a.sk,al:a.al,mn:a.mn,
+ return calc({id:'r:'+e.id,st:'Draft',eid:e.id,nama:e.nama,jab:e.jabatan||'',gp:gj(e),hk:a.hk,h:a.h,tl:a.tl,iz:a.iz,sk:a.sk,al:a.al,mn:a.mn,
   tm:a.al+(c.izin?a.iz:0)+(c.sakit?a.sk:0),lj:l.jam,ln:l.n,mult:c.mult,jh:c.jam,extra:extra||[]})}
 const totals=p=>({gp:sum(p.rows,r=>r.gp),pa:sum(p.rows,r=>r.potAbs),lm:sum(p.rows,r=>r.lembur),tb:sum(p.rows,r=>r.tambah),pt:sum(p.rows,r=>r.pot),net:sum(p.rows,r=>r.total)});
 
@@ -277,5 +277,5 @@ V.payrollT=()=>slipView();
   t.splice(i<0?t.length:i+1,0,['payroll','Payroll'+(n?' ('+n+')':'')])}
  else t.push(['payroll','Slip Gaji']);
  return t}}
-{const _m=mig;mig=function(){_m();S.pay=S.pay||[];S.pay.forEach(p=>{(p.rows||[]).forEach(r=>{if(!r.st){r.st=p.st||'Draft';if(p.acc)r.acc=p.acc;if(p.bayar)r.bayar=p.bayar;if(p.tolak)r.tolak=p.tolak}})})}}
+{const _m=mig;mig=function(){_m();S.pay=S.pay||[];S.pay.forEach(p=>{const used=new Set((p.rows||[]).map(r=>r.id).filter(Boolean));(p.rows||[]).forEach(r=>{if(!r.id){const b='r:'+r.eid;let id=b,i=2;while(used.has(id))id=b+':'+(i++);used.add(id);r.id=id}});(p.rows||[]).forEach(r=>{if(!r.st){r.st=p.st||'Draft';if(p.acc)r.acc=p.acc;if(p.bayar)r.bayar=p.bayar;if(p.tolak)r.tolak=p.tolak}})})}}
 })();
