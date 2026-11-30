@@ -11,7 +11,7 @@
 (function(){
 const MAKER=['admin','adminjual','adminops'];
 const mk=()=>!!SES&&MAKER.includes(SES.role);
-const cfg=()=>Object.assign({izin:1,sakit:1,mult:1,jam:10},S.set.payCfg||{});
+const cfg=()=>Object.assign({izin:1,sakit:1,mult:1,jam:10,libur:4},S.set.payCfg||{});
 const PST={Draft:'Dicetak',Menunggu:'Menunggu',Disetujui:'Aman',Ditolak:'Batal',Dibayar:'Lunas'};
 const pill=s=>`<span class="pill p-${PST[s]||'Belum'}">${s==='Menunggu'?'Menunggu ACC Direktur':s}</span>`;
 const num=v=>Math.max(0,Number(v)||0);
@@ -27,19 +27,21 @@ const cnt=(p,st)=>p.rows.filter(r=>rst(r)===st).length;
 const waitAll=()=>(S.pay||[]).reduce((a,p)=>a+cnt(p,'Menunggu'),0);
 const sumTxt=p=>{const c={};p.rows.forEach(r=>{c[rst(r)]=(c[rst(r)]||0)+1});const k=Object.keys(c);return k.length?k.map(x=>c[x]+' '+x).join(', '):'Kosong'};
 const pStat=p=>{const k=[...new Set(p.rows.map(rst))];if(!k.length)return pill('Draft');if(k.length===1)return pill(k[0]);return '<small>'+sumTxt(p)+'</small>'};
-const hkMo=mo=>{const [y,m]=mo.split('-').map(Number),dim=new Date(y,m,0).getDate();let n=0;for(let d=1;d<=dim;d++)if(isHK(mo+'-'+pad(d)))n++;return n};
+const hkMo=mo=>{const [y,m]=mo.split('-').map(Number),dim=new Date(y,m,0).getDate();return Math.max(1,dim-Math.max(0,num(cfg().libur)))};
 
 ICON.payroll='<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>';
 EMO.payroll='💰';
 
 /* ---------- Hitung dari absensi & lembur ---------- */
 function absOf(eid,mo){
- const [y,m]=mo.split('-').map(Number),dim=new Date(y,m,0).getDate(),o={hk:0,h:0,tl:0,iz:0,sk:0,al:0,mn:0};
- for(let d=1;d<=dim;d++){const t=mo+'-'+pad(d);if(!isHK(t))continue;o.hk++;if(t>TODAY)continue;
-  const a=(S.att[t]||{})[eid];
-  if(!a){if(t<TODAY)o.al++;continue}
+ /* Jatah libur per orang (bebas harinya): hari tanpa absen dihitung libur dulu sampai jatah habis; sisanya baru Alpa */
+ const [y,m]=mo.split('-').map(Number),dim=new Date(y,m,0).getDate(),jt=Math.max(0,num(cfg().libur)),o={hk:Math.max(1,dim-jt),h:0,tl:0,iz:0,sk:0,al:0,mn:0,lb:0,jt:jt};
+ let kosong=0;
+ for(let d=1;d<=dim;d++){const t=mo+'-'+pad(d);if(t>TODAY)continue;
+  const a=(S.att[t]||{})[eid],lb=((S.lbr||{})[t]||{})[eid];
+  if(!a){if(t<TODAY&&!(lb&&lb.in))kosong++;continue} /* hari ini belum absen tidak dihitung; hari yang ada absen lembur dianggap masuk */
   if(a.s==='Hadir'){o.h++;if(isLate(a))o.tl++}else if(a.s==='Izin')o.iz++;else if(a.s==='Sakit')o.sk++;else if(a.s==='Menunggu')o.mn++;else o.al++}
- return o}
+ o.lb=kosong;o.al+=Math.max(0,kosong-jt);return o}
 function lbrOfMo(eid,mo){const L=S.lbr||{};let ms=0,n=0;
  Object.keys(L).forEach(t=>{if(!t.startsWith(mo))return;const l=(L[t]||{})[eid];if(l&&l.in&&l.out){ms+=lbrMs(t,l);n++}});
  return{jam:Math.round(ms/36e5*100)/100,n}}
@@ -54,7 +56,7 @@ function calc(r){
  return r}
 function build(e,mo,extra){
  const a=absOf(e.id,mo),l=lbrOfMo(e.id,mo),c=cfg();
- return calc({id:'r:'+e.id,st:'Draft',eid:e.id,nama:e.nama,jab:e.jabatan||'',gp:gj(e),hk:a.hk,h:a.h,tl:a.tl,iz:a.iz,sk:a.sk,al:a.al,mn:a.mn,
+ return calc({id:'r:'+e.id,st:'Draft',eid:e.id,nama:e.nama,jab:e.jabatan||'',gp:gj(e),hk:a.hk,h:a.h,tl:a.tl,iz:a.iz,sk:a.sk,al:a.al,mn:a.mn,lb:a.lb,jt:a.jt,
   tm:a.al+(c.izin?a.iz:0)+(c.sakit?a.sk:0),lj:l.jam,ln:l.n,mult:c.mult,jh:c.jam,extra:extra||[]})}
 const totals=p=>({gp:sum(p.rows,r=>r.gp),pa:sum(p.rows,r=>r.potAbs),lm:sum(p.rows,r=>r.lembur),tb:sum(p.rows,r=>r.tambah),pt:sum(p.rows,r=>r.pot),net:sum(p.rows,r=>r.total)});
 
@@ -85,11 +87,13 @@ function cfgCard(){const c=cfg();
  <label class="f">Izin dipotong gaji?<select data-chg="payCfg" data-k="izin"><option value="1"${c.izin?' selected':''}>Ya, dihitung tidak masuk</option><option value="0"${c.izin?'':' selected'}>Tidak dipotong</option></select></label>
  <label class="f">Sakit dipotong gaji?<select data-chg="payCfg" data-k="sakit"><option value="1"${c.sakit?' selected':''}>Ya, dihitung tidak masuk</option><option value="0"${c.sakit?'':' selected'}>Tidak dipotong</option></select></label>
  <label class="f">Jam kerja per hari (pembagi gaji per jam)<input type="number" min="1" step="any" value="${c.jam}" data-chg="payCfg" data-k="jam"></label>
- <label class="f">Pengali upah lembur<input type="number" min="0" step="0.25" value="${c.mult}" data-chg="payCfg" data-k="mult"></label></div>
- <p style="color:var(--muted);margin:10px 0 0;font-size:12px">Gaji per hari = gaji pokok ÷ jumlah hari kerja bulan itu (hari kerja = hari di bulan itu dikurangi 4 hari libur Minggu). Gaji per jam = gaji per hari ÷ ${c.jam}. Upah lembur = jam lembur (dari absen lembur masuk dan pulang) × gaji per jam × pengali. Alpa selalu dipotong. Perubahan hanya berlaku untuk payroll baru atau saat Hitung ulang.</p></div>`}
+ <label class="f">Pengali upah lembur<input type="number" min="0" step="0.25" value="${c.mult}" data-chg="payCfg" data-k="mult"></label>
+ <label class="f">Jatah libur per orang per bulan (hari)<input type="number" min="0" step="1" value="${c.libur}" data-chg="payCfg" data-k="libur"></label></div>
+ <p style="color:var(--muted);margin:10px 0 0;font-size:12px">Gaji per hari = gaji pokok ÷ jumlah hari kerja bulan itu (hari kerja = hari di bulan itu dikurangi jatah libur ${c.libur} hari). Gaji per jam = gaji per hari ÷ ${c.jam}. Upah lembur = jam lembur (dari absen lembur masuk dan pulang) × gaji per jam × pengali. Libur bebas harinya: hari tanpa absen dihitung libur sampai jatah ${c.libur} hari habis, sisanya dihitung Alpa dan dipotong. Perubahan hanya berlaku untuk payroll baru atau saat Hitung ulang.</p></div>`}
 CH.payCfg=el=>{if(!mk())return;const k=el.dataset.k,c=Object.assign({},S.set.payCfg||{});
  if(k==='izin'||k==='sakit')c[k]=el.value==='1'?1:0;
  else if(k==='jam'){const v=Number(el.value);c.jam=v>=1?v:10}
+ else if(k==='libur'){const v=Math.floor(Number(el.value));c.libur=v>=0?v:4}
  else{const v=Number(el.value);c.mult=v>=0?v:1}
  S.set.payCfg=c;save();render();toast('Aturan disimpan')};
 
@@ -158,7 +162,7 @@ A.payRow=b=>{const p=cur();if(!p)return;const r=p.rows.find(x=>x.eid===b.dataset
  <label class="f">Hari tidak masuk<input id="pr_tm" type="number" min="0" step="0.5" value="${r.tm}"></label>
  <label class="f">Jam lembur<input id="pr_lj" type="number" min="0" step="any" value="${r.lj}"></label>
  <label class="f">Pengali lembur<input id="pr_mu" type="number" min="0" step="0.25" value="${r.mult==null?1:r.mult}"></label></div>
- <div class="note" style="background:var(--surface2);color:var(--muted)">Dari absensi: hadir ${r.h}, telat ${r.tl}, izin ${r.iz}, sakit ${r.sk}, alpa ${r.al}${r.mn?', menunggu ACC '+r.mn:''} · lembur ${r.ln}x. Angka di atas boleh diubah manual.</div>
+ <div class="note" style="background:var(--surface2);color:var(--muted)">Dari absensi: hadir ${r.h}, telat ${r.tl}, izin ${r.iz}, sakit ${r.sk}, alpa ${r.al}${r.jt!=null?' (hari tanpa absen '+r.lb+', jatah libur '+r.jt+')':''}${r.mn?', menunggu ACC '+r.mn:''} · lembur ${r.ln}x. Angka di atas boleh diubah manual.</div>
  <div><b>Potongan &amp; tambahan lain</b><div class="tw" style="margin-top:8px"><table style="min-width:0"><thead><tr><th>Nama item</th><th>Jenis</th><th>Jumlah (Rp)</th><th></th></tr></thead><tbody id="pr_it">${r.extra.map(itRow).join('')}</tbody></table></div>
  <div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="payItAdd" data-j="Potongan">+ Potongan</button><button type="button" class="btn sm" data-act="payItAdd" data-j="Tambahan">+ Tambahan</button>${isTek(empl(r.eid)||{jabatan:r.jab})?'<button type="button" class="btn sm" data-act="payRw">+ Reward kinerja</button>':''}<button type="button" class="btn sm" data-act="payRst">Reset dari absensi</button></div>
  <datalist id="pr_dl"><option value="Potongan kasbon"><option value="BPJS"><option value="Denda keterlambatan"><option value="Cicilan pinjaman"><option value="Bonus"><option value="Uang makan"><option value="Tunjangan"><option value="Reward kinerja"></datalist></div>
