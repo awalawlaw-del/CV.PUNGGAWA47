@@ -156,7 +156,7 @@ A.payRow=b=>{const p=cur();if(!p)return;const r=p.rows.find(x=>x.eid===b.dataset
  <label class="f">Gaji pokok (Rp)<input id="pr_gp" type="number" min="0" value="${r.gp}"></label>
  <label class="f">Jumlah hari kerja bulan ini<input id="pr_hk" type="number" min="1" value="${r.hk}"></label>
  <label class="f">Hari tidak masuk<input id="pr_tm" type="number" min="0" step="0.5" value="${r.tm}"></label>
- <label class="f">Jam lembur<input id="pr_lj" type="number" min="0" step="0.25" value="${r.lj}"></label>
+ <label class="f">Jam lembur<input id="pr_lj" type="number" min="0" step="any" value="${r.lj}"></label>
  <label class="f">Pengali lembur<input id="pr_mu" type="number" min="0" step="0.25" value="${r.mult==null?1:r.mult}"></label></div>
  <div class="note" style="background:var(--surface2);color:var(--muted)">Dari absensi: hadir ${r.h}, telat ${r.tl}, izin ${r.iz}, sakit ${r.sk}, alpa ${r.al}${r.mn?', menunggu ACC '+r.mn:''} · lembur ${r.ln}x. Angka di atas boleh diubah manual.</div>
  <div><b>Potongan &amp; tambahan lain</b><div class="tw" style="margin-top:8px"><table style="min-width:0"><thead><tr><th>Nama item</th><th>Jenis</th><th>Jumlah (Rp)</th><th></th></tr></thead><tbody id="pr_it">${r.extra.map(itRow).join('')}</tbody></table></div>
