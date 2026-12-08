@@ -3798,8 +3798,30 @@ CH.kPk=el=>{const [id]=el.value.split('|'),p=PK().find(x=>x.id===id);if(!p)retur
 {const _d=V.dashT;V.dashT=()=>_d().replace(/<button[^>]*data-act="tNext"[^>]*>/g,m=>{const o=S.orders.find(x=>x.id===(m.match(/data-id="([^"]+)"/)||[])[1]);return(o&&o.paket?`<div class="info">${pkInfo(o)}</div>`:'')+m})}
 </script>
 <script>
+/* ---------- Aktifkan lagi akun / pegawai nonaktif (riwayat kinerja tetap, ID pegawai sama) ---------- */
+const akCari=e=>AK.items.find(u=>(u.emp_id&&u.emp_id===e.id)||(e.user&&u.username===e.user));
+async function akAktif(u,e){
+ if(!(isAp()||isSA()))return;
+ if(!e&&u)e=(S.empsOld||[]).find(x=>x.id===u.emp_id||(x.user&&x.user===u.username));
+ try{
+  if(u){const upd={status:'active'};let m=null;
+   if(e)upd.emp_id=e.id;else if(akNeedEmp(u)){m=akMakeEmp(u,'');upd.emp_id=m.E.id}
+   const {data,error}=await supabaseClient.from('profiles').update(upd).eq('id',u.id).select('id');
+   if(error||!data||!data.length){toast('Gagal mengaktifkan: '+(error?error.message:'tidak ada izin mengubah akun'),6000);return}
+   if(m&&m.isNew)S.emps.push(m.E)}
+  if(e){const {dihapus,...d}=e;if(!S.emps.some(x=>x.id===d.id))S.emps.push(d);S.empsOld=(S.empsOld||[]).filter(x=>x.id!==d.id)}
+  const nm=(e||u).nama;logAksi('Aktifkan lagi',nm,'-');save();await akLoad(true);render();toast(nm+' sudah aktif lagi')
+ }catch(x){console.error(x);toast('Gagal mengaktifkan (cek internet)')}}
+A.akAktif=b=>akAktif(AK.items.find(u=>u.id===b.dataset.id));
+A.pegAktif=b=>{const e=(S.empsOld||[]).find(x=>x.id===b.dataset.id);if(e)akAktif(akCari(e),e)};
+{const _k=V.kelola;V.kelola=()=>_k().replace(/<button class="btn sm del" data-act="klDel" data-id="([^"]+)"/g,(m,id)=>{const u=AK.items.find(x=>x.id===id);return(u&&u.status==='inactive'?`<button class="btn sm pri" data-act="akAktif" data-id="${id}">Aktifkan</button> `:'')+m})}
+{const _p=V.peg;V.peg=()=>{const h=_p();if(!(isAp()||isSA()))return h;
+ const L=(S.empsOld||[]).filter(e=>!S.emps.some(x=>x.id===e.id));if(!L.length)return h;
+ return h+`<div class="card"><h3>Pegawai nonaktif (${L.length})</h3><div class="tw"><table><thead><tr><th>Nama</th><th>Jabatan</th><th>Dihapus</th><th></th></tr></thead><tbody>${L.map(e=>`<tr><td><b>${esc(e.nama)}</b></td><td>${esc(e.jabatan||'')}</td><td>${e.dihapus?fds(e.dihapus):'-'}</td><td class="r"><button class="btn sm pri" data-act="pegAktif" data-id="${e.id}">Aktifkan lagi</button></td></tr>`).join('')}</tbody></table></div></div>`}}
+</script>
+<script>
 /* Cek versi baru di server tiap 5 menit. Setiap rilis, ganti angka APP_VER. */
-const APP_VER='2026-12-07.1';
+const APP_VER='2026-12-08.1';
 setInterval(async()=>{try{
  const m=$('#modal');if(!SES||!location.protocol.startsWith('http')||!m||!m.hidden)return;
  const t=await(await fetch(location.pathname+'?cek='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const APP_VER='([^']+)'/)||[])[1];
