@@ -1398,7 +1398,7 @@ const NI={
  info:{c:'brand',p:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'}};
 const nKey=()=>SES.role==='teknisi'||SES.role==='driver'||SES.role==='helper'?'t'+SES.empId:SES.role;
 const rdOf=n=>n.rd||(n.rd={});
-const nVis=n=>{if(!SES)return false;if(SES.role==='admin')return true;if(!(n.roles||[]).includes(SES.role))return false;return (SES.role!=='teknisi'&&SES.role!=='sales'&&SES.role!=='driver'&&SES.role!=='helper')||n.emp===SES.empId};
+const nVis=n=>{if(!SES)return false;if(SES.role==='admin'||n.all)return true;if(!(n.roles||[]).includes(SES.role))return false;return (SES.role!=='teknisi'&&SES.role!=='sales'&&SES.role!=='driver'&&SES.role!=='helper')||n.emp===SES.empId};
 const nList=()=>(S&&S.notif||[]).filter(nVis);
 const nUnread=()=>{const k=nKey();return nList().filter(n=>!rdOf(n)[k])};
 function notify(roles,judul,teks,o){o=o||{};S.notif=S.notif||[];
@@ -1592,13 +1592,28 @@ V.ana=()=>{const g=GR[U.anaG],R=salesRows(),ks=g.keys(),m={};ks.forEach(k=>m[k]=
 /* ---------- Absensi berdasarkan lokasi ---------- */
 const dist=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return Math.round(12742000*Math.asin(Math.sqrt(x)))};
 const getPos=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{enableHighAccuracy:true,timeout:15000}):no(new Error('x')));
-async function pos(){try{const c=await getPos(),o=S.set.lok,d=o.lat!=null?dist(o.lat,o.lng,c.latitude,c.longitude):null;return{lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy),d,ok:d==null?null:d<=o.rad}}catch(e){toast('Lokasi tidak terbaca. Izinkan akses lokasi di browser lalu coba lagi.');return null}}
+/* Dua titik kantor: Makassar (S.set.lok) dan Cabang Palu (S.set.lokPalu) */
+const KANTOR={lok:'Kantor Makassar',lokPalu:'Kantor Cabang Palu'};
+const kantor=k=>Object.assign({lat:null,lng:null,rad:150},S.set[k]||{});
+const titikTxt=()=>Object.keys(KANTOR).map(k=>{const o=kantor(k);return KANTOR[k]+': '+(o.lat!=null?o.lat+', '+o.lng+' (radius '+o.rad+' m)':'belum diatur')}).join('<br>');
+/* dipakai kantor yang areanya mencakup posisi; kalau di luar semua, kantor terdekat */
+function cekKantor(lat,lng){const L=Object.keys(KANTOR).map(k=>{const o=kantor(k);if(o.lat==null)return null;const d=dist(o.lat,o.lng,lat,lng);return{kt:KANTOR[k],d,rad:o.rad,ok:d<=o.rad}}).filter(Boolean).sort((a,b)=>b.ok-a.ok||a.d-b.d);return L[0]||{kt:'',d:null,rad:null,ok:null}}
+async function pos(){try{const c=await getPos();return Object.assign({lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy)},cekKantor(c.latitude,c.longitude))}catch(e){toast('Lokasi tidak terbaca. Izinkan akses lokasi di browser lalu coba lagi.');return null}}
 A.clockIn=async b=>{const p=await pos();if(!p)return;(S.att[TODAY]=S.att[TODAY]||{})[b.dataset.id]={s:'Hadir',in:nowHM(),out:'',loc:p};save();render();toast('Absen masuk '+nowHM()+(p.ok===false?' (di luar area kantor)':''))};
 A.clockOut=async b=>{const p=await pos();if(!p)return;const a=S.att[TODAY][b.dataset.id];a.out=nowHM();a.locOut=p;save();render();toast('Absen pulang '+nowHM())};
-const locBadge=p=>!p?'-':`<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener">${p.lat}, ${p.lng}</a><br><span class="pill p-${p.ok===false?'Batal':p.ok?'Aman':'Belum'}">${p.ok===false?'Di luar area ('+p.d+' m)':p.ok?'Dalam area ('+p.d+' m)':'Titik kantor belum diatur'}</span>`;
-A.setLok=async()=>{try{const c=await getPos();S.set.lok={lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),rad:S.set.lok.rad||150};save();render();toast('Lokasi kantor disimpan')}catch(e){toast('Lokasi tidak terbaca')}};
-A.setRad=()=>form('Radius area absen',[{k:'rad',l:'Radius (meter)',t:'number',min:10,def:S.set.lok.rad}],S.set.lok,v=>{S.set.lok.rad=v.rad;save();render()});
-const _abs=V.abs;V.abs=()=>{if(isAdm()){SES.empId=(S.emps.find(e=>e.id===SES.empId)||S.emps.find(e=>e.role===SES.role)||S.emps.find(e=>e.jabatan==='Admin')||{}).id;return V.absT()}const o=S.set.lok,day=S.att[TODAY]||{};return _abs()+`<div class="card"><div class="row" style="justify-content:space-between"><h3>Lokasi absensi hari ini</h3>${isSA()?'<div class="row"><button class="btn sm" data-act="setLok">Set kantor = posisi saya</button><button class="btn sm" data-act="setRad">Radius</button></div>':''}</div><p style="margin:0 0 10px;color:var(--muted);font-size:12px">${o.lat!=null?'Titik kantor '+o.lat+', '+o.lng+', radius '+o.rad+' m.':'Titik kantor belum diatur. Direktur menekan tombol di kanan saat berada di kantor.'} Absen masuk dan pulang merekam koordinat GPS karyawan.</p><div class="tw"><table><thead><tr><th>Karyawan</th><th>Lokasi masuk</th><th>Lokasi pulang</th></tr></thead><tbody>${S.emps.map(e=>{const a=day[e.id]||{};return `<tr><td>${esc(e.nama)}</td><td>${locBadge(a.loc)}</td><td>${locBadge(a.locOut)}</td></tr>`}).join('')}</tbody></table></div></div>`};
+const locBadge=p=>!p?'-':`<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener">${p.lat}, ${p.lng}</a><br><span class="pill p-${p.ok===false?'Batal':p.ok?'Aman':'Belum'}">${p.ok===false?'Di luar area '+(p.kt||'kantor')+' ('+p.d+' m)':p.ok?'Dalam area '+(p.kt||'kantor')+' ('+p.d+' m)':'Titik kantor belum diatur'}</span>`;
+/* info ke semua pengguna, dikirim sekali saat titik Palu pertama kali disimpan */
+const infoAbsen=()=>{if(S.set.infoPalu)return;S.set.infoPalu=true;
+ notify([],'Update lokasi absensi','Absen sekarang bisa dilakukan di Kantor Makassar atau Kantor Cabang Palu. Aktifkan GPS dan izinkan akses lokasi saat absen. Di luar area kedua kantor, absen menunggu persetujuan Direktur.',{tab:'abs'});
+ S.notif[0].all=true};
+const simpanTitik=(k,lat,lng,rad)=>{S.set[k]={lat,lng,rad};if(k==='lokPalu')infoAbsen();save();render();toast('Titik '+KANTOR[k]+' disimpan')};
+A.setLok=async b=>{const k=b.dataset.k;try{const c=await getPos();simpanTitik(k,+c.latitude.toFixed(6),+c.longitude.toFixed(6),kantor(k).rad)}catch(e){toast('Lokasi tidak terbaca')}};
+A.inpLok=b=>{const k=b.dataset.k,o=kantor(k),v0={koor:o.lat!=null?o.lat+', '+o.lng:'',rad:o.rad};
+ form('Titik '+KANTOR[k],[{k:'koor',l:'Koordinat (salin dari Google Maps, contoh: -5.164865, 119.420929)',t:'text',wide:1,def:v0.koor},{k:'rad',l:'Radius (meter)',t:'number',min:10,def:v0.rad}],v0,v=>{
+  const m=String(v.koor).trim().match(/^\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?$/);
+  if(!m||Math.abs(+m[1])>90||Math.abs(+m[2])>180){toast('Koordinat tidak valid, belum disimpan. Format: -5.164865, 119.420929');return}
+  simpanTitik(k,+m[1],+m[2],Math.max(10,v.rad||150))})};
+const _abs=V.abs;V.abs=()=>{if(isAdm()){SES.empId=(S.emps.find(e=>e.id===SES.empId)||S.emps.find(e=>e.role===SES.role)||S.emps.find(e=>e.jabatan==='Admin')||{}).id;return V.absT()}const o=S.set.lok,day=S.att[TODAY]||{};return _abs()+`<div class="card"><div class="row" style="justify-content:space-between"><h3>Lokasi absensi hari ini</h3>${isSA()?'<div class="row" style="flex-wrap:wrap">'+Object.keys(KANTOR).map(k=>`<button class="btn sm pri" data-act="inpLok" data-k="${k}">Isi titik ${KANTOR[k]}</button><button class="btn sm" data-act="setLok" data-k="${k}">${KANTOR[k]} = posisi saya</button>`).join('')+'</div>':''}</div><p style="margin:0 0 10px;color:var(--muted);font-size:12px">${titikTxt()}<br> Absen masuk dan pulang merekam koordinat GPS karyawan.</p><div class="tw"><table><thead><tr><th>Karyawan</th><th>Lokasi masuk</th><th>Lokasi pulang</th></tr></thead><tbody>${S.emps.map(e=>{const a=day[e.id]||{};return `<tr><td>${esc(e.nama)}</td><td>${locBadge(a.loc)}</td><td>${locBadge(a.locOut)}</td></tr>`}).join('')}</tbody></table></div></div>`};
 const _absT=V.absT;V.absT=()=>{const a=(S.att[TODAY]||{})[SES.empId]||{};return _absT()+`<div class="card"><h3>Lokasi absen hari ini</h3><p style="margin:0 0 8px;color:var(--muted);font-size:12px">Absen masuk dan pulang merekam lokasi GPS Anda. Izinkan akses lokasi saat diminta.</p>Masuk: ${locBadge(a.loc)}<br><br>Pulang: ${locBadge(a.locOut)}</div>`};
 /* ---------- Teknisi wajib input material ---------- */
 let MROW="";
@@ -2211,9 +2226,9 @@ A.stDel=()=>{delete S.set.stempel;save();render();toast('Kembali ke stempel otom
 /* ---------- 3. Absen di luar lokasi: wajib ACC Direktur ---------- */
 RJ.abs='Absensi';
 function absReq(id,kind,p,tgl0){
- const T0=tgl0||TODAY,e=S.emps.find(x=>x.id===id)||{nama:SES.nama},ket=e.nama+' · absen '+kind+' '+nowHM()+' · '+p.d+' m dari kantor';
+ const T0=tgl0||TODAY,e=S.emps.find(x=>x.id===id)||{nama:SES.nama},ket=e.nama+' · absen '+kind+' '+nowHM()+' · '+p.d+' m dari '+(p.kt||'kantor');
  S.req.unshift({id:uid('r'),jenis:'abs',ref:id+'|'+T0+'|'+kind,ket,jml:0,alasan:'',oleh:SES.nama,role:SES.role,empId:id,tgl:T0,st:'Menunggu',loc:p,kind,jam:nowHM()});
- notify(['direktur'],'Absen di luar lokasi menunggu persetujuan',ket+' (radius kantor '+S.set.lok.rad+' m)',{tipe:'wait',tab:'apr',sub:'abs'});
+ notify(['direktur'],'Absen di luar lokasi menunggu persetujuan',ket+' (radius '+(p.rad||S.set.lok.rad)+' m)',{tipe:'wait',tab:'apr',sub:'abs'});
  notify([SES.role],'Absen '+kind+' menunggu persetujuan Direktur',ket,{emp:id,tipe:'wait',tab:'abs'})}
 A.clockIn=async b=>{const id=b.dataset.id,p=await pos();if(!p)return;const day=(S.att[TODAY]=S.att[TODAY]||{});
  if(p.ok===false){day[id]={s:'Menunggu',inP:nowHM(),out:'',loc:p};absReq(id,'masuk',p);save();render();toast('Di luar area kantor ('+p.d+' m). Absen masuk menunggu persetujuan Direktur.');return}
@@ -2235,7 +2250,7 @@ A.clockOut=async b=>{const id=b.dataset.id,a=(S.att[TODAY]||{})[id];if(!a)return
  r.st=ok?'Disetujui':'Ditolak';r.oleh2=SES.nama;
  notify([r.role],'Absen '+kind+(ok?' disetujui':' ditolak'),r.ket+' · oleh '+SES.nama+(ok?'':' · Alasan: '+al+'. Silakan absen ulang dari area kantor.'),{emp:r.empId,tipe:ok?'ok':'no',tab:'abs'});
  save();render();toast(ok?'Absen disetujui':'Absen ditolak')}}
-apLink=(_al=>function(r){if(r.jenis!=='abs')return _al(r);const p=r.loc||{};return esc(r.ket)+'<br><small><a href="https://www.google.com/maps?q='+p.lat+','+p.lng+'" target="_blank" rel="noopener">Lihat di peta</a> · batas '+S.set.lok.rad+' m, akurasi GPS ±'+(p.acc||'?')+' m</small>'})(apLink);
+apLink=(_al=>function(r){if(r.jenis!=='abs')return _al(r);const p=r.loc||{};return esc(r.ket)+'<br><small><a href="https://www.google.com/maps?q='+p.lat+','+p.lng+'" target="_blank" rel="noopener">Lihat di peta</a> · batas '+(p.rad||S.set.lok.rad)+' m, akurasi GPS ±'+(p.acc||'?')+' m</small>'})(apLink);
 {const _a=V.apr;V.apr=()=>{let h=_a();const k=h.indexOf('<h1>Persetujuan</h1>');
  h=h.replace(/(<b>Absensi<\/b>[\s\S]*?<td class="r num">)Rp 0(<\/td>)/g,'$1-$2');
  return h+(APV==='trx'?stempelCard()+kopCard()+ppnCard():'')}}
@@ -2586,7 +2601,7 @@ const ABS={busy:false,p:null,kind:'',id:'',tm:null};
 function absRow(l,v){return `<div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.25))"><span style="color:var(--muted)">${l}</span><div style="text-align:right">${v}</div></div>`}
 function absLocHTML(p){
   if(!p)return '<span style="color:var(--muted)">Membaca lokasi GPS...</span>';
-  const st=p.ok===false?`<span class="pill p-Batal">Di luar area kantor (${p.d} m, batas ${S.set.lok.rad} m)</span>`:p.ok?`<span class="pill p-Aman">Dalam area kantor (${p.d} m)</span>`:'<span class="pill p-Belum">Titik kantor belum diatur</span>';
+  const st=p.ok===false?`<span class="pill p-Batal">Di luar area ${p.kt||'kantor'} (${p.d} m, batas ${p.rad||S.set.lok.rad} m)</span>`:p.ok?`<span class="pill p-Aman">Dalam area ${p.kt||'kantor'} (${p.d} m)</span>`:'<span class="pill p-Belum">Titik kantor belum diatur</span>';
   return `<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener" class="num">${p.lat}, ${p.lng}</a><br><small style="color:var(--muted)">akurasi GPS ±${p.acc} m</small><br>${st}`;
 }
 function absStop(){if(ABS.tm){clearInterval(ABS.tm);ABS.tm=null}}
@@ -2648,7 +2663,7 @@ function absResult(r,kind,p){
   const jam=nowHM(),tgl=fd(TODAY);
   const M={
    ok:{ic:'✓',c:'#15803d',t:'Absen '+kind+' berhasil',d:'Absen '+kind+' Anda sudah tercatat.'},
-   pending:{ic:'⏳',c:'#b45309',t:'Menunggu persetujuan Direktur',d:'Anda berada di luar area kantor ('+(p&&p.d)+' m, batas '+S.set.lok.rad+' m). Absen '+kind+' belum dihitung sampai Direktur menyetujui.'},
+   pending:{ic:'⏳',c:'#b45309',t:'Menunggu persetujuan Direktur',d:'Anda berada di luar area kantor ('+(p&&p.d)+' m, batas '+((p&&p.rad)||S.set.lok.rad)+' m). Absen '+kind+' belum dihitung sampai Direktur menyetujui.'},
    dup:{ic:'ℹ',c:'#475569',t:'Absen sudah tercatat',d:'Absen '+kind+' hari ini sudah ada, tidak dicatat dua kali.'},
    none:{ic:'!',c:'#b91c1c',t:'Belum bisa absen '+kind,d:'Absen masuk belum tercatat atau masih menunggu persetujuan.'}
   }[r.st]||{ic:'!',c:'#b91c1c',t:'Gagal',d:'Coba lagi.'};
@@ -3322,7 +3337,7 @@ function absDir(){const day=S.att[TODAY]||{},E=S.emps,o=S.set.lok||{},nW=S.req.f
  <div class="row">${!day[DIR_ID]?'<button class="btn pri" data-act="dirIn">Absen masuk</button><select data-chg="absS" data-id="dir" style="width:auto"><option value="">Izin / sakit...</option><option>Izin</option><option>Sakit</option></select>':day[DIR_ID].s==='Hadir'&&!day[DIR_ID].out?'<button class="btn pri" data-act="dirOut">Absen pulang</button>':'<span style="color:var(--muted)">Absensi hari ini sudah tercatat.</span>'}</div>${day[DIR_ID]&&day[DIR_ID].loc?'<div style="margin-top:10px;font-size:12px">'+locBadge(day[DIR_ID].loc)+'</div>':''}</div>
  <div class="card"><h3>Absen karyawan hari ini</h3><div class="tw"><table><thead><tr><th>Karyawan</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Lokasi masuk</th></tr></thead><tbody>
  ${E.length?E.map(e=>{const a=day[e.id];return `<tr><td><b>${esc(e.nama)}</b><br><small style="color:var(--muted)">${esc(e.jabatan||'')}</small></td><td>${absPill(a,TODAY)}</td><td class="num">${a&&(a.in||a.inP)||'-'}</td><td class="num">${a&&a.out||'-'}</td><td>${locBadge(a&&a.loc)}</td></tr>`}).join(''):'<tr><td colspan="5" class="empty">Belum ada karyawan.</td></tr>'}</tbody></table></div>
- <p style="color:var(--muted);margin:8px 0 0;font-size:12px">${o.lat!=null?'Titik kantor '+o.lat+', '+o.lng+', radius '+o.rad+' m.':'Titik kantor belum diatur oleh Admin Super.'}</p></div>`}
+ <p style="color:var(--muted);margin:8px 0 0;font-size:12px">${titikTxt()}</p></div>`}
 
 U.abssub=U.abssub||'abs';
 const absRekapHead=()=>`<div class="head"><div><h1>Rekap Absensi</h1><p>Rekap kehadiran seluruh karyawan per bulan, bisa diunduh ke Excel</p></div></div>`;
