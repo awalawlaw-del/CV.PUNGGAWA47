@@ -3836,12 +3836,25 @@ A.pegAktif=b=>{const e=(S.empsOld||[]).find(x=>x.id===b.dataset.id);if(e)akAktif
 </script>
 <script>
 /* Cek versi baru di server tiap 5 menit. Setiap rilis, ganti angka APP_VER. */
-const APP_VER='2026-12-08.1';
+const APP_VER='2026-12-18.1';
 setInterval(async()=>{try{
  const m=$('#modal');if(!SES||!location.protocol.startsWith('http')||!m||!m.hidden)return;
  const t=await(await fetch(location.pathname+'?cek='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const APP_VER='([^']+)'/)||[])[1];
  if(v&&v!==APP_VER)modal('<h2 style="font-size:20px">Pembaruan tersedia</h2><div class="info">Ada versi baru aplikasi. Mohon <b>muat ulang</b> sekarang.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Nanti</button><button class="btn pri" data-act="reloadNow">Muat ulang</button></div>')
 }catch(e){console.error(e)}},300000);
+</script>
+<script>
+/* ---------- Search di menu Stok Material (nama, kategori, satuan, pemasok) ---------- */
+U.stq=U.stq||'';
+const stkMatch=(s,q)=>{const t=q.toLowerCase().split(/\s+/).filter(Boolean);if(!t.length)return true;
+ const h=[s.nama,s.kat,s.sat,s.sup].map(x=>String(x==null?'':x)).join(' ').toLowerCase();return t.every(w=>h.includes(w))};
+CH.stq=el=>{U.stq=el.value;render()};
+A.stqClr=()=>{U.stq='';render();const n=document.getElementById('stq');if(n)n.focus()};
+{const _c=crud;crud=function(k,extra){
+ if(k!=='stk')return _c(k,extra);
+ const C=CR.stk,q=(U.stq||'').trim(),all=S.stok||[],R=q?all.filter(s=>stkMatch(s,q)):all,P=paginate('cstk',R,q+'|'+R.length);
+ const box=`<div class="card"><div class="row" style="gap:10px;align-items:center"><input id="stq" placeholder="Cari nama barang, kategori, atau pemasok" value="${esc(U.stq)}" data-inp="stq" autocomplete="off" style="max-width:340px">${q?'<button class="btn sm" data-act="stqClr">Hapus pencarian</button>':''}<small style="color:var(--muted)">${q?R.length+' dari '+all.length+' barang':all.length+' barang'}</small></div></div>`;
+ return `<div class="head"><div><h1>${C.t}</h1><p>${C.p}</p></div><button class="btn pri" data-act="crE" data-k="${k}">+ ${C.n}</button></div>${extra||''}${box}<div class="card"><div class="tw"><table><thead><tr>${C.c.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr></thead><tbody>${R.length?P.items.map(r=>`<tr>${C.c.map(c=>`<td>${c[1](r)}</td>`).join('')}<td class="r">${C.x?C.x(r):''} <button class="btn sm" data-act="crE" data-k="${k}" data-id="${r.id}">Ubah</button> <button class="btn sm del" data-act="crD" data-k="${k}" data-id="${r.id}">Hapus</button></td></tr>`).join(''):`<tr><td colspan="${C.c.length+1}" class="empty">${q?'Tidak ada barang yang cocok dengan "'+esc(q)+'".':'Belum ada data.'}</td></tr>`}</tbody></table></div>${P.html}</div>`}}
 </script>
 <script src="payroll.js"></script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
