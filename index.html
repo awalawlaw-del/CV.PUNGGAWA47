@@ -3837,7 +3837,7 @@ A.pegAktif=b=>{const e=(S.empsOld||[]).find(x=>x.id===b.dataset.id);if(e)akAktif
 </script>
 <script>
 /* Cek versi baru di server tiap 5 menit. Setiap rilis, ganti angka APP_VER. */
-const APP_VER='2026-12-30.1';
+const APP_VER='2026-12-30.2';
 setInterval(async()=>{try{
  const m=$('#modal');if(!SES||!location.protocol.startsWith('http')||!m||!m.hidden)return;
  const t=await(await fetch(location.pathname+'?cek='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const APP_VER='([^']+)'/)||[])[1];
@@ -3860,11 +3860,11 @@ A.stqClr=()=>{U.stq='';render();const n=document.getElementById('stq');if(n)n.fo
 <script src="payroll.js"></script>
 <script>
 /* ---------- Role Admin Warehouse & Inventaris ---------- */
-TABS2.push(['whd','Dashboard Gudang'],['whm','Stok Masuk Inventaris'],['whi','Data Inventaris'],['whk','Inventaris Karyawan'],['whl','Laporan Gudang']);
-TABS.push(...TABS2.slice(-5));
+TABS2.push(['whd','Dashboard Gudang'],['whi','Inventaris'],['whl','Laporan Gudang']);
+TABS.push(...TABS2.slice(-3));
 Object.assign(ICON,{whd:ICON.stk,whm:'<path d="M12 3v11M8 10l4 4 4-4M4 17v4h16v-4"/>',whi:ICON.job,whk:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',whl:ICON.ana});
 {const _at=allowedTabs;allowedTabs=function(){const t=_at();if(!SES)return t;const W=TABS2.filter(x=>/^wh/.test(x[0]));
- if(SES.role==='warehouse')return W.concat([['akun','Akun & Password']]);
+ if(SES.role==='warehouse')return [W[0],['stk','Stok Material'],...W.slice(1),['akun','Akun & Password']];
  const u=t.filter(x=>!/^wh/.test(x[0]));return ['admin','direktur'].includes(SES.role)?u.concat(W):u}}
 {const _m=mig;mig=function(){_m();S.ivb=S.ivb||[];S.ivm=S.ivm||[];S.ivk=S.ivk||[]}}
 const whEdit=()=>['warehouse','admin'].includes(SES.role),whB=id=>S.ivb.find(b=>b.id===id)||{nama:'(terhapus)',kode:'-',sat:''},
@@ -3884,30 +3884,61 @@ V.whd=()=>{const low=S.stok.filter(s=>s.qty<=s.min);
  +whCard('Stok Material: barang siap jual',whTbl(['Ringkasan','Jumlah'],[['Jenis material',S.stok.length],['Material menipis / habis',low.length]]))
  +whCard('Inventaris: perlengkapan gudang',whTbl(['Ringkasan','Jumlah'],[['Jenis inventaris',S.ivb.length],['Inventaris tersedia di gudang',sum(S.ivb,b=>b.qty)],['Dipakai karyawan',whSum('Dipakai')],['Barang rusak',whSum('Rusak')],['Barang hilang',whSum('Hilang')]]))
  +whCard('Daftar stok material siap jual (dari menu Stok Material)',whPg('whs',[...S.stok].sort((a,b)=>(a.qty-a.min)-(b.qty-b.min)),['Barang','Kategori','Stok','Status'],s=>[esc(s.nama),esc(s.kat),s.qty+' '+esc(s.sat),s.qty<=0?'<span class="pill p-Batal">Habis</span>':s.qty<=s.min?'<span class="pill p-Belum">Menipis</span>':'<span class="pill p-Aman">Aman</span>']))};
-V.whm=()=>whHead('Stok Masuk Inventaris','Penerimaan perlengkapan gudang. Material untuk dijual tetap dicatat di menu Stok Material.','whmNew','+ Terima barang')
- +`<div class="card">${whPg('whm',S.ivm,['Tanggal','Barang','Jumlah','Asal / catatan','Penerima'],m=>[fd(m.tgl),esc(whB(m.bid).nama),m.qty+' '+esc(whB(m.bid).sat),esc(m.ket),esc(m.oleh)])}</div>`;
-A.whmNew=()=>{if(!S.ivb.length){toast('Tambahkan barang dulu di Data Inventaris');return}
- whModal('Terima barang',whF('Tanggal','',`<input id="wt" type="date" value="${TODAY}">`)+whF('Barang','',`<select id="wb">${whOpt(S.ivb.map(b=>[b.id,b.kode+' · '+b.nama]))}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Asal / catatan','wk'),'whmSave')};
+A.whmNew=()=>{if(!S.ivb.length){toast('Tambahkan barang dulu');return}
+ whModal('Tambah stok inventaris',whF('Barang','',`<select id="wb">${whOpt(S.ivb.map(b=>[b.id,b.kode+' · '+b.nama]))}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Asal / catatan','wk'),'whmSave')};
 A.whmSave=()=>{const b=S.ivb.find(x=>x.id===whV('wb')),q=whN('wq');if(!b||q<1){toast('Jumlah minimal 1');return}
- b.qty+=q;S.ivm.unshift({id:uid('im'),tgl:whV('wt')||TODAY,bid:b.id,qty:q,ket:whV('wk'),oleh:SES.nama});whDone('Stok masuk tersimpan')};
-V.whi=()=>whHead('Data Inventaris','Daftar perlengkapan gudang: kode, jumlah, dan kondisi. Bukan barang jualan.','whiNew','+ Barang baru')
+ whAjukan('Tambah stok '+q+' '+b.sat+' '+b.nama,{aksi:'tambah',bid:b.id,qty:q,ket:whV('wk')})};
+const whBarang=()=>whHead('Barang inventaris','Daftar perlengkapan gudang: kode, jumlah, dan kondisi. Bukan barang jualan.','whiNew','+ Barang baru')
  +`<div class="card">${whPg('whi',S.ivb,['Kode','Barang','Tersedia','Dipakai','Rusak','Hilang',''],b=>[esc(b.kode),esc(b.nama),b.qty+' '+esc(b.sat),whSum('Dipakai',b.id),whSum('Rusak',b.id),whSum('Hilang',b.id),whEdit()?`<button class="btn sm" data-act="whiEdit" data-id="${b.id}">Ubah</button>`:''])}</div>`;
 const whiForm=b=>whModal(b?'Ubah barang':'Barang baru',whF('Kode barang','',`<input id="wc" value="${esc(b?b.kode:'INV-'+String(S.ivb.length+1).padStart(3,'0'))}">`)+whF('Nama barang','',`<input id="wn" value="${esc(b?b.nama:'')}">`)+whF('Satuan','',`<input id="ws" value="${esc(b?b.sat:'unit')}">`)+(b?'':whF('Stok awal','',`<input id="wq" type="number" min="0" value="0">`)),'whiSave',b&&b.id);
 A.whiNew=()=>whiForm();A.whiEdit=x=>whiForm(whB(x.dataset.id));
 A.whiSave=x=>{const id=x.dataset.id,kode=whV('wc'),nama=whV('wn');if(!kode||!nama){toast('Isi kode dan nama barang');return}
  if(S.ivb.some(b=>b.id!==id&&b.kode.toLowerCase()===kode.toLowerCase())){toast('Kode sudah dipakai');return}
- const d={kode,nama,sat:whV('ws')||'unit'};if(id)Object.assign(whB(id),d);else S.ivb.push({id:uid('ib'),...d,qty:Math.max(0,whN('wq'))});whDone('Barang tersimpan')};
-V.whk=()=>whHead('Inventaris Karyawan','Barang yang dipegang teknisi, kondisinya, dan riwayat penggunaan.','whkNew','+ Serahkan barang')
+ const d={kode,nama,sat:whV('ws')||'unit'};if(id){Object.assign(whB(id),d);whDone('Barang tersimpan')}else whAjukan('Barang baru '+nama+' ('+Math.max(0,whN('wq'))+' '+d.sat+')',{aksi:'baru',...d,qty:Math.max(0,whN('wq'))})};
+V.whk=()=>whHead('Peminjaman karyawan','Peminjaman disetujui Direktur. Di sini juga kondisi dan riwayatnya.','whkNew','+ Ajukan pinjam')
  +`<div class="card">${whPg('whk',S.ivk,['Tanggal','Teknisi','Barang','Jumlah','Kondisi','Riwayat',''],k=>[fd(k.tgl),esc(whE(k.emp)),esc(whB(k.bid).nama),k.qty,`<span class="pill p-${k.status==='Dipakai'?'Belum':k.status==='Dikembalikan'?'Aman':'Batal'}">${k.status}</span>`,k.log.map(l=>`<small>${fd(l.tgl)} ${l.jam} · ${esc(l.aksi)}${l.ket?': '+esc(l.ket):''} (${esc(l.oleh)})</small>`).join('<br>'),k.status==='Dipakai'&&whEdit()?`<button class="btn sm" data-act="whkUp" data-id="${k.id}">Perbarui</button>`:''])}</div>`;
 A.whkNew=()=>{const B=S.ivb.filter(b=>b.qty>0),E=S.emps.filter(isTek);if(!B.length||!E.length){toast(B.length?'Belum ada data teknisi':'Belum ada barang tersedia');return}
- whModal('Serahkan barang',whF('Teknisi','',`<select id="we">${whOpt(E.map(e=>[e.id,e.nama]))}</select>`)+whF('Barang','',`<select id="wb">${whOpt(B.map(b=>[b.id,b.kode+' · '+b.nama+' (sisa '+b.qty+')']))}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Catatan','wk'),'whkSave')};
+ whModal('Ajukan peminjaman',whF('Teknisi','',`<select id="we">${whOpt(E.map(e=>[e.id,e.nama]))}</select>`)+whF('Barang','',`<select id="wb">${whOpt(B.map(b=>[b.id,b.kode+' · '+b.nama+' (sisa '+b.qty+')']))}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Catatan','wk'),'whkSave')};
 A.whkSave=()=>{const b=S.ivb.find(x=>x.id===whV('wb')),q=whN('wq');if(!b||q<1||q>b.qty){toast('Jumlah tidak sesuai stok tersedia');return}
- b.qty-=q;S.ivk.unshift({id:uid('ik'),tgl:TODAY,emp:whV('we'),bid:b.id,qty:q,status:'Dipakai',log:[whLog('Diserahkan',whV('wk'))]});whDone('Penyerahan tersimpan')};
+ whAjukan('Pinjam '+q+' '+b.sat+' '+b.nama+' untuk '+whE(whV('we')),{aksi:'pinjam',bid:b.id,qty:q,emp:whV('we'),ket:whV('wk')})};
 A.whkUp=x=>{const k=S.ivk.find(y=>y.id===x.dataset.id);whModal('Perbarui kondisi',whF('Kondisi','',`<select id="ws">${whOpt([['Dikembalikan','Dikembalikan (baik)'],['Rusak','Rusak'],['Hilang','Hilang']])}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" max="${k.qty}" value="${k.qty}">`)+whF('Alasan (wajib jika rusak/hilang)','wk'),'whkUpSave',k.id)};
 A.whkUpSave=x=>{const k=S.ivk.find(y=>y.id===x.dataset.id),st=whV('ws'),q=whN('wq'),al=whV('wk');
  if(!k||k.status!=='Dipakai'||q<1||q>k.qty){toast('Jumlah tidak sesuai');return}if(st!=='Dikembalikan'&&!al){toast('Isi alasannya');return}
  let t=k;if(q<k.qty){k.qty-=q;t={...k,id:uid('ik'),qty:q,log:k.log.slice()};S.ivk.unshift(t)}
  t.status=st;t.tglSt=TODAY;t.log=t.log.concat(whLog(st+' '+q,al));if(st==='Dikembalikan'){const b=S.ivb.find(y=>y.id===t.bid);if(b)b.qty+=q}whDone('Kondisi diperbarui')};
+RJ.ivt='Inventaris';
+const whReqs=()=>S.req.filter(r=>r.jenis==='ivt');
+function whApply(d,oleh){
+ if(d.aksi==='adakan')return true;
+ if(d.aksi==='baru'){if(S.ivb.some(b=>b.kode.toLowerCase()===d.kode.toLowerCase())){toast('Kode '+d.kode+' sudah dipakai, tolak pengajuan ini');return false}
+  const id=uid('ib');S.ivb.push({id,kode:d.kode,nama:d.nama,sat:d.sat,qty:d.qty});if(d.qty>0)S.ivm.unshift({id:uid('im'),tgl:TODAY,bid:id,qty:d.qty,ket:'Barang baru',oleh});return true}
+ const b=S.ivb.find(x=>x.id===d.bid);if(!b){toast('Barang tidak ditemukan');return false}
+ if(d.aksi==='tambah'){b.qty+=d.qty;S.ivm.unshift({id:uid('im'),tgl:TODAY,bid:b.id,qty:d.qty,ket:d.ket,oleh});return true}
+ if(d.qty>b.qty){toast(b.nama+' tersisa '+b.qty+', tidak cukup');return false}
+ b.qty-=d.qty;S.ivk.unshift({id:uid('ik'),tgl:TODAY,emp:d.emp,bid:b.id,qty:d.qty,status:'Dipakai',log:[whLog('Diserahkan, disetujui Direktur',d.ket)]});return true}
+function whAjukan(ket,d,harga){
+ if(isAp()){if(whApply(d,SES.nama))whDone('Tersimpan');return}
+ addReq('ivt',uid('iv'),ket+(d.ket?' · '+d.ket:''),harga||0);S.req[0].iv=d;whDone('Diajukan, menunggu ACC Direktur')}
+{const _d=decide;decide=function(id,ok,al){const r=S.req.find(x=>x.id===id);if(!r||r.jenis!=='ivt')return _d(id,ok,al);
+ if(!isAp()){toast('Hanya Direktur yang dapat menyetujui');return}if(r.st!=='Menunggu')return;
+ if(ok){if(!whApply(r.iv,r.oleh))return}else{r.alasanTolak=al;logAksi('Tolak Inventaris',r.ket,al)}
+ r.st=ok?'Disetujui':'Ditolak';r.oleh2=SES.nama;decNotif(r,ok,al);save();render();toast(ok?'Disetujui':'Ditolak')}}
+const whSt=r=>`<span class="pill p-${r.st==='Disetujui'?'Aman':r.st==='Ditolak'?'Batal':'Belum'}">${r.st==='Menunggu'?'Menunggu ACC':r.st}</span>${r.alasanTolak?'<br><small>'+esc(r.alasanTolak)+'</small>':''}`;
+const whAju=(k,L)=>whCard('Status pengajuan',whPg(k,L,['Tanggal','Keterangan','Oleh','Status'],r=>[fds(r.tgl),esc(r.ket),esc(r.oleh),whSt(r)]));
+const whAda=()=>whHead('Pengadaan inventaris','Ajukan pembelian. Setelah disetujui dan barang datang, tekan Diterima.','whpNew','+ Ajukan pengadaan')
+ +`<div class="card">${whPg('whp',whReqs().filter(r=>r.iv.aksi==='adakan'),['Tanggal','Pengajuan','Perkiraan','Status',''],r=>[fds(r.tgl),esc(r.ket),rp(r.jml),whSt(r),r.st!=='Disetujui'?'':r.iv.terima?'Sudah diterima':whEdit()?`<button class="btn sm pri" data-act="whpTerima" data-id="${r.id}">Diterima</button>`:'Belum diterima'])}</div>`;
+A.whpNew=()=>whModal('Ajukan pengadaan',whF('Nama barang','wn')+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Satuan','',`<input id="ws" value="unit">`)+whF('Perkiraan total harga (Rp)','',`<input id="wh" type="number" min="0" value="0">`)+whF('Alasan kebutuhan','wk'),'whpSave');
+A.whpSave=()=>{const nama=whV('wn'),q=whN('wq'),sat=whV('ws')||'unit',ket=whV('wk');if(!nama||q<1||!ket){toast('Isi nama, jumlah, dan alasan');return}
+ whAjukan('Pengadaan '+q+' '+sat+' '+nama,{aksi:'adakan',nama,sat,qty:q,ket},whN('wh'))};
+A.whpTerima=x=>{const r=S.req.find(y=>y.id===x.dataset.id);if(!r||r.st!=='Disetujui'||r.iv.terima)return;const d=r.iv;
+ let b=S.ivb.find(y=>y.nama.toLowerCase()===d.nama.toLowerCase()&&y.sat===d.sat);
+ if(!b){let n=S.ivb.length;do{n++}while(S.ivb.some(y=>y.kode==='INV-'+String(n).padStart(3,'0')));b={id:uid('ib'),kode:'INV-'+String(n).padStart(3,'0'),nama:d.nama,sat:d.sat,qty:0};S.ivb.push(b)}
+ b.qty+=d.qty;d.terima=TODAY;S.ivm.unshift({id:uid('im'),tgl:TODAY,bid:b.id,qty:d.qty,ket:'Pengadaan',oleh:SES.nama});whDone('Barang masuk ke inventaris')};
+V.whi=()=>{const t=U.whsub=U.whsub||'brg',aj=a=>whReqs().filter(r=>a.includes(r.iv.aksi));
+ return subBar('whsub',[['brg','Barang'],['pjm','Peminjaman'],['ada','Pengadaan']])+(t==='pjm'?V.whk()+whAju('whap',aj(['pinjam'])):t==='ada'?whAda():whBarang()
+ +(whEdit()&&S.ivb.length?'<div class="card"><button class="btn" data-act="whmNew">+ Ajukan tambah stok</button></div>':'')+whAju('whab',aj(['baru','tambah']))+whCard('Riwayat stok masuk',whPg('whm',S.ivm,['Tanggal','Barang','Jumlah','Catatan'],m=>[fd(m.tgl),esc(whB(m.bid).nama),m.qty,esc(m.ket)])))};
+{const _r=render;render=function(){document.body.classList.toggle('wh',!!SES&&SES.role==='warehouse');return _r.apply(this,arguments)}}
+document.head.insertAdjacentHTML('beforeend','<style>body.wh #sidefoot{display:none!important}</style>');
 const whRep=()=>{const m=U.whBln||TODAY.slice(0,7),has=d=>String(d||'').startsWith(m),al=k=>k.log[k.log.length-1].ket;
  return[['Stok masuk',['Tanggal','Kode','Barang','Jumlah','Catatan'],S.ivm.filter(x=>has(x.tgl)).map(x=>[x.tgl,whB(x.bid).kode,whB(x.bid).nama,x.qty,x.ket])],
  ['Inventaris karyawan',['Tanggal','Teknisi','Barang','Jumlah','Kondisi'],S.ivk.filter(k=>has(k.tgl)).map(k=>[k.tgl,whE(k.emp),whB(k.bid).nama,k.qty,k.status])],
