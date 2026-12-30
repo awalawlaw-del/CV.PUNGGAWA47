@@ -6,8 +6,8 @@
    Dimuat setelah script utama.
    ===================================================================== */
 "use strict";
-const REG_ROLES=[['adminjual','Admin Penjualan'],['adminops','Admin Operasional'],['sales','Sales'],['teknisi','Teknisi'],['helper','Helper'],['driver','Driver']];
-const REG_JAB={adminjual:'Admin',adminops:'Admin',sales:'Sales',teknisi:'Teknisi',helper:'Helper',driver:'Driver'};
+const REG_ROLES=[['adminjual','Admin Penjualan'],['adminops','Admin Operasional'],['warehouse','Admin Warehouse'],['sales','Sales'],['teknisi','Teknisi'],['helper','Helper'],['driver','Driver']];
+const REG_JAB={adminjual:'Admin',adminops:'Admin',warehouse:'Admin',sales:'Sales',teknisi:'Teknisi',helper:'Helper',driver:'Driver'};
 const REG_RESV=['admin','direktur','adminjual','adminops','sales','teknisi'];
 
 /* ---------- Halaman login: tautan daftar + form daftar ---------- */
