@@ -4024,5 +4024,19 @@ const dpInfo=i=>i&&i.dp?`DP ${rp(i.dp.jml)} · Sisa ${i.status==='Lunas'?rp(0):r
 {const _r=render;render=function(){if(SES&&canKas())dpSync();return _r.apply(this,arguments)}}
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
+<script>
+/* Edit jurnal oleh admin */
+(function(){
+const boleh=()=>!!SES&&['admin','adminjual','adminops','direktur'].includes(SES.role);
+const _d=A.jrDet,_a=A.apDet;
+A.jrDet=(b,e)=>{_d(b,e);if(!boleh())return;const tx=S.tx.filter(t=>jKey(t)===b.dataset.key),h=$('#modal h2');if(!h||!tx.length)return;
+ h.parentNode.insertAdjacentHTML('beforeend','<div style="margin-top:12px"><b>Ubah jurnal</b>'+tx.map(t=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(t.ket)} · ${rp(t.jml)}</span><button class="btn sm" data-act="jrUbah" data-id="${t.id}">Ubah</button></div>`).join('')+'</div>')};
+A.jrUbah=b=>{const t=S.tx.find(x=>x.id===b.dataset.id);if(!boleh()||!t)return;const B=S.set.banks||[];
+ form('Ubah jurnal',[{k:'tgl',l:'Tanggal',t:'date',req:1},{k:'jenis',l:'Jenis',t:'select',o:['Pemasukan','Pengeluaran']},{k:'kat',l:'Kategori',t:'select',o:[...new Set([t.kat,...KAT_IN,...KAT_OUT])]},{k:'akun',l:'Akun',t:'select',o:[['Kas','Kas Kecil'],['Bank','Bank']]},
+  {k:'bankId',l:'Rekening bank (bila Bank)',t:'select',o:B.length?B.map(x=>[x.id,bankLbl(x)]):[['','Belum ada rekening']]},{k:'jml',l:'Jumlah (Rp)',t:'number',min:1,req:1},{k:'ket',l:'Keterangan',wide:1,req:1}],t,v=>{
+  v.bankId=v.akun==='Bank'?(v.bankId||''):'';v.bankNm=v.akun==='Bank'?bankNmById(v.bankId):'';
+  const lama=t.tgl+' · '+t.ket+' · '+rp(t.jml);Object.assign(t,v);logAksi('Ubah jurnal',jKey(t),'Sebelumnya: '+lama);save();render();toast('Jurnal diubah')})};
+})();
+</script>
 </body>
 </html>
