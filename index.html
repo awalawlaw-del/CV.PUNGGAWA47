@@ -1117,7 +1117,7 @@ async function saveFile(name,data){try{if(typeof claude==='undefined'){const u=U
 A.dlInv=b=>{const i=S.inv.find(x=>x.id===b.dataset.id);saveFile(i.no+'.html','<!doctype html><meta charset="utf-8"><title>'+i.no+'</title><body style="font-family:sans-serif;margin:24px">'+invHTML(i).replace(/<style[\s\S]*?<\/style>/g,'')+'</body>')};
 </script>
 <script>
-const ROLE_L={admin:'Admin Super',direktur:'Direktur',adminjual:'Admin Penjualan',adminops:'Admin Operasional',sales:'Sales',teknisi:'Teknisi',driver:'Driver',helper:'Helper'};
+const ROLE_L={admin:'Admin Super',direktur:'Direktur',adminjual:'Admin Penjualan',adminops:'Admin Operasional',sales:'Sales',teknisi:'Teknisi',driver:'Driver',helper:'Helper',warehouse:'Admin Warehouse'};
 const LOGO='<div class="logo lg"><img src="'+LOGO_URI+'" alt="Logo"></div>';
 const SKEY='awaljaya.ses',PAGE=15;
 const DEMO_OPEN=false; /* true = tombol masuk 1 klik tanpa kata sandi. Ubah ke false untuk pemakaian sungguhan. */
@@ -1141,6 +1141,7 @@ const LGX_ICO={
  admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
  direktur:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
  adminjual:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 11.5a2 2 0 0 0 2 1.5h7.6a2 2 0 0 0 2-1.5L21 7H6"/>',
+ warehouse:'<path d="M3 21V9l9-6 9 6v12M7 21v-8h10v8M7 17h10"/>',
  adminops:'<path d="M9 4h6v3H9z"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 12h6M9 16h4"/>',
  sales:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  driver:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/>',
@@ -1159,7 +1160,7 @@ function showLogin(){
    <h1>Pekerjaan tertata, <em>hari lebih tenang.</em></h1><p>Order, absensi, invoice, dan keuangan tercatat rapi di satu tempat.</p></div>
   <div class="lgx-feat"><div>${lgxSvg('job')}<b>Order &amp; job</b><span>Pembagian teknisi yang jelas</span></div><div>${lgxSvg('keu')}<b>Invoice &amp; keuangan</b><span>Tagihan dan jurnal rapi</span></div><div>${lgxSvg('pin')}<b>Absensi &amp; kinerja</b><span>Absen berbasis lokasi</span></div></div></div>
   <div class="lg-form lgx-side"><form class="lg-box lgx-card" id="lf"><div><h2>${DEMO_OPEN?'Coba demo':'Selamat datang'}</h2><p class="lgx-sub">${DEMO_OPEN?'Pilih peran untuk langsung mencoba.':'Masuk ke '+esc(S.set.nama)+' untuk melanjutkan.'}</p></div>${DEMO_OPEN?demoBox():''}
-  <div><span class="lgx-lab">Masuk sebagai <b>${ROLE_L[L.role]}</b></span><div class="seg lgx-roles" role="group" aria-label="Masuk sebagai">${['admin','direktur','adminjual','adminops','sales','teknisi','driver'].map(r=>`<button type="button" data-act="lrole" data-r="${r}" aria-pressed="${L.role===r}">${lgxSvg(r)}<span>${ROLE_L[r]}</span></button>`).join('')}</div></div>
+  <div><span class="lgx-lab">Masuk sebagai <b>${ROLE_L[L.role]}</b></span><div class="seg lgx-roles" role="group" aria-label="Masuk sebagai">${['admin','direktur','adminjual','adminops','warehouse','sales','teknisi','driver'].map(r=>`<button type="button" data-act="lrole" data-r="${r}" aria-pressed="${L.role===r}">${lgxSvg(r)}<span>${ROLE_L[r]}</span></button>`).join('')}</div></div>
   <label class="f lgx-f"><span class="lgx-lab" style="margin-bottom:6px">Nama pengguna</span><span class="lgx-fld">${lgxSvg('user')}<input id="lu" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Masukkan nama pengguna" value="${esc(L.u||'')}" required></span></label>
   <label class="f lgx-f"><span class="lgx-lab" style="margin-bottom:6px">Kata sandi</span><span class="lgx-fld">${lgxSvg('lock')}<input id="lp" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" placeholder="Masukkan kata sandi" required><button type="button" class="lgx-eye" data-act="lpw" aria-pressed="false" aria-label="Tampilkan kata sandi">${lgxSvg('eye','on')}${lgxSvg('eyeoff','off')}</button></span></label>
   <div class="lerr lgx-err" role="alert">${esc(L.err)}</div>
@@ -3020,7 +3021,7 @@ function aprAkun(){
 /* PERBAIKAN: akun yang disetujui otomatis dibuatkan data karyawan (S.emps) dan profiles.emp_id terisi */
 function akMakeEmp(u,hp){
  const ex=S.emps.find(e=>e.user&&e.user===u.username);if(ex)return {E:ex,isNew:false};
- const r=u.role,E={id:uid('e'),nama:u.nama,jabatan:(typeof REG_JAB!=='undefined'&&REG_JAB[r])||'Teknisi',target:r==='teknisi'?20:0,user:u.username,hp:hp||''};
+ const r=u.role,E={id:uid('e'),nama:u.nama,jabatan:r==='warehouse'?'Admin':(typeof REG_JAB!=='undefined'&&REG_JAB[r])||'Teknisi',target:r==='teknisi'?20:0,user:u.username,hp:hp||''};
  if(r==='teknisi')E.tingkat='T3';else if(r==='adminjual'||r==='adminops')E.role=r;
  return {E,isNew:true}}
 const akNeedEmp=u=>u&&!u.emp_id&&u.role&&!['admin','direktur'].includes(u.role);
@@ -3836,7 +3837,7 @@ A.pegAktif=b=>{const e=(S.empsOld||[]).find(x=>x.id===b.dataset.id);if(e)akAktif
 </script>
 <script>
 /* Cek versi baru di server tiap 5 menit. Setiap rilis, ganti angka APP_VER. */
-const APP_VER='2026-12-18.1';
+const APP_VER='2026-12-30.1';
 setInterval(async()=>{try{
  const m=$('#modal');if(!SES||!location.protocol.startsWith('http')||!m||!m.hidden)return;
  const t=await(await fetch(location.pathname+'?cek='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const APP_VER='([^']+)'/)||[])[1];
@@ -3857,6 +3858,67 @@ A.stqClr=()=>{U.stq='';render();const n=document.getElementById('stq');if(n)n.fo
  return `<div class="head"><div><h1>${C.t}</h1><p>${C.p}</p></div><button class="btn pri" data-act="crE" data-k="${k}">+ ${C.n}</button></div>${extra||''}${box}<div class="card"><div class="tw"><table><thead><tr>${C.c.map(c=>`<th>${c[0]}</th>`).join('')}<th></th></tr></thead><tbody>${R.length?P.items.map(r=>`<tr>${C.c.map(c=>`<td>${c[1](r)}</td>`).join('')}<td class="r">${C.x?C.x(r):''} <button class="btn sm" data-act="crE" data-k="${k}" data-id="${r.id}">Ubah</button> <button class="btn sm del" data-act="crD" data-k="${k}" data-id="${r.id}">Hapus</button></td></tr>`).join(''):`<tr><td colspan="${C.c.length+1}" class="empty">${q?'Tidak ada barang yang cocok dengan "'+esc(q)+'".':'Belum ada data.'}</td></tr>`}</tbody></table></div>${P.html}</div>`}}
 </script>
 <script src="payroll.js"></script>
+<script>
+/* ---------- Role Admin Warehouse & Inventaris ---------- */
+TABS2.push(['whd','Dashboard Gudang'],['whm','Stok Masuk Inventaris'],['whi','Data Inventaris'],['whk','Inventaris Karyawan'],['whl','Laporan Gudang']);
+TABS.push(...TABS2.slice(-5));
+Object.assign(ICON,{whd:ICON.stk,whm:'<path d="M12 3v11M8 10l4 4 4-4M4 17v4h16v-4"/>',whi:ICON.job,whk:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',whl:ICON.ana});
+{const _at=allowedTabs;allowedTabs=function(){const t=_at();if(!SES)return t;const W=TABS2.filter(x=>/^wh/.test(x[0]));
+ if(SES.role==='warehouse')return W.concat([['akun','Akun & Password']]);
+ const u=t.filter(x=>!/^wh/.test(x[0]));return ['admin','direktur'].includes(SES.role)?u.concat(W):u}}
+{const _m=mig;mig=function(){_m();S.ivb=S.ivb||[];S.ivm=S.ivm||[];S.ivk=S.ivk||[]}}
+const whEdit=()=>['warehouse','admin'].includes(SES.role),whB=id=>S.ivb.find(b=>b.id===id)||{nama:'(terhapus)',kode:'-',sat:''},
+ whE=id=>(S.emps.find(e=>e.id===id)||{}).nama||'-',whSum=(st,bid)=>sum(S.ivk.filter(k=>k.status===st&&(!bid||k.bid===bid)),k=>k.qty);
+const whTbl=(h,rows)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${h.length}">Belum ada data.</td></tr>`}</tbody></table></div>`;
+const whPg=(k,L,h,f)=>{const P=paginate(k,L,L.length);return whTbl(h,P.items.map(f))+(P.html||'')};
+const whHead=(t,p,act,l)=>`<div class="head"><div><h1>${t}</h1><p>${p}</p></div>${act&&whEdit()?`<button class="btn pri" data-act="${act}">${l}</button>`:''}</div>`;
+const whCard=(t,b)=>`<div class="card"><h3>${t}</h3>${b}</div>`;
+const whF=(l,id,h)=>`<label class="f">${l}${h||`<input id="${id}">`}</label>`;
+const whOpt=(a,sel)=>a.map(x=>`<option value="${esc(x[0])}"${x[0]===sel?' selected':''}>${esc(x[1])}</option>`).join('');
+const whV=id=>{const e=$('#'+id);return e?e.value.trim():''},whN=id=>Math.floor(Number(whV(id))||0);
+const whModal=(t,body,act,id)=>modal(`<h2 style="font-size:20px">${t}</h2><div class="fgrid">${body}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" data-act="${act}" data-id="${id||''}">Simpan</button></div>`);
+const whDone=t=>{save();closeModal();render();toast(t)};
+const whLog=(aksi,ket)=>({tgl:TODAY,jam:nowHM(),oleh:SES.nama,aksi,ket:ket||''});
+V.whd=()=>{const low=S.stok.filter(s=>s.qty<=s.min);
+ return whHead('Dashboard Gudang','Stok material (barang siap jual) dan inventaris (perlengkapan gudang) dihitung terpisah.')
+ +whCard('Stok Material: barang siap jual',whTbl(['Ringkasan','Jumlah'],[['Jenis material',S.stok.length],['Material menipis / habis',low.length]]))
+ +whCard('Inventaris: perlengkapan gudang',whTbl(['Ringkasan','Jumlah'],[['Jenis inventaris',S.ivb.length],['Inventaris tersedia di gudang',sum(S.ivb,b=>b.qty)],['Dipakai karyawan',whSum('Dipakai')],['Barang rusak',whSum('Rusak')],['Barang hilang',whSum('Hilang')]]))
+ +whCard('Daftar stok material siap jual (dari menu Stok Material)',whPg('whs',[...S.stok].sort((a,b)=>(a.qty-a.min)-(b.qty-b.min)),['Barang','Kategori','Stok','Status'],s=>[esc(s.nama),esc(s.kat),s.qty+' '+esc(s.sat),s.qty<=0?'<span class="pill p-Batal">Habis</span>':s.qty<=s.min?'<span class="pill p-Belum">Menipis</span>':'<span class="pill p-Aman">Aman</span>']))};
+V.whm=()=>whHead('Stok Masuk Inventaris','Penerimaan perlengkapan gudang. Material untuk dijual tetap dicatat di menu Stok Material.','whmNew','+ Terima barang')
+ +`<div class="card">${whPg('whm',S.ivm,['Tanggal','Barang','Jumlah','Asal / catatan','Penerima'],m=>[fd(m.tgl),esc(whB(m.bid).nama),m.qty+' '+esc(whB(m.bid).sat),esc(m.ket),esc(m.oleh)])}</div>`;
+A.whmNew=()=>{if(!S.ivb.length){toast('Tambahkan barang dulu di Data Inventaris');return}
+ whModal('Terima barang',whF('Tanggal','',`<input id="wt" type="date" value="${TODAY}">`)+whF('Barang','',`<select id="wb">${whOpt(S.ivb.map(b=>[b.id,b.kode+' · '+b.nama]))}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Asal / catatan','wk'),'whmSave')};
+A.whmSave=()=>{const b=S.ivb.find(x=>x.id===whV('wb')),q=whN('wq');if(!b||q<1){toast('Jumlah minimal 1');return}
+ b.qty+=q;S.ivm.unshift({id:uid('im'),tgl:whV('wt')||TODAY,bid:b.id,qty:q,ket:whV('wk'),oleh:SES.nama});whDone('Stok masuk tersimpan')};
+V.whi=()=>whHead('Data Inventaris','Daftar perlengkapan gudang: kode, jumlah, dan kondisi. Bukan barang jualan.','whiNew','+ Barang baru')
+ +`<div class="card">${whPg('whi',S.ivb,['Kode','Barang','Tersedia','Dipakai','Rusak','Hilang',''],b=>[esc(b.kode),esc(b.nama),b.qty+' '+esc(b.sat),whSum('Dipakai',b.id),whSum('Rusak',b.id),whSum('Hilang',b.id),whEdit()?`<button class="btn sm" data-act="whiEdit" data-id="${b.id}">Ubah</button>`:''])}</div>`;
+const whiForm=b=>whModal(b?'Ubah barang':'Barang baru',whF('Kode barang','',`<input id="wc" value="${esc(b?b.kode:'INV-'+String(S.ivb.length+1).padStart(3,'0'))}">`)+whF('Nama barang','',`<input id="wn" value="${esc(b?b.nama:'')}">`)+whF('Satuan','',`<input id="ws" value="${esc(b?b.sat:'unit')}">`)+(b?'':whF('Stok awal','',`<input id="wq" type="number" min="0" value="0">`)),'whiSave',b&&b.id);
+A.whiNew=()=>whiForm();A.whiEdit=x=>whiForm(whB(x.dataset.id));
+A.whiSave=x=>{const id=x.dataset.id,kode=whV('wc'),nama=whV('wn');if(!kode||!nama){toast('Isi kode dan nama barang');return}
+ if(S.ivb.some(b=>b.id!==id&&b.kode.toLowerCase()===kode.toLowerCase())){toast('Kode sudah dipakai');return}
+ const d={kode,nama,sat:whV('ws')||'unit'};if(id)Object.assign(whB(id),d);else S.ivb.push({id:uid('ib'),...d,qty:Math.max(0,whN('wq'))});whDone('Barang tersimpan')};
+V.whk=()=>whHead('Inventaris Karyawan','Barang yang dipegang teknisi, kondisinya, dan riwayat penggunaan.','whkNew','+ Serahkan barang')
+ +`<div class="card">${whPg('whk',S.ivk,['Tanggal','Teknisi','Barang','Jumlah','Kondisi','Riwayat',''],k=>[fd(k.tgl),esc(whE(k.emp)),esc(whB(k.bid).nama),k.qty,`<span class="pill p-${k.status==='Dipakai'?'Belum':k.status==='Dikembalikan'?'Aman':'Batal'}">${k.status}</span>`,k.log.map(l=>`<small>${fd(l.tgl)} ${l.jam} · ${esc(l.aksi)}${l.ket?': '+esc(l.ket):''} (${esc(l.oleh)})</small>`).join('<br>'),k.status==='Dipakai'&&whEdit()?`<button class="btn sm" data-act="whkUp" data-id="${k.id}">Perbarui</button>`:''])}</div>`;
+A.whkNew=()=>{const B=S.ivb.filter(b=>b.qty>0),E=S.emps.filter(isTek);if(!B.length||!E.length){toast(B.length?'Belum ada data teknisi':'Belum ada barang tersedia');return}
+ whModal('Serahkan barang',whF('Teknisi','',`<select id="we">${whOpt(E.map(e=>[e.id,e.nama]))}</select>`)+whF('Barang','',`<select id="wb">${whOpt(B.map(b=>[b.id,b.kode+' · '+b.nama+' (sisa '+b.qty+')']))}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" value="1">`)+whF('Catatan','wk'),'whkSave')};
+A.whkSave=()=>{const b=S.ivb.find(x=>x.id===whV('wb')),q=whN('wq');if(!b||q<1||q>b.qty){toast('Jumlah tidak sesuai stok tersedia');return}
+ b.qty-=q;S.ivk.unshift({id:uid('ik'),tgl:TODAY,emp:whV('we'),bid:b.id,qty:q,status:'Dipakai',log:[whLog('Diserahkan',whV('wk'))]});whDone('Penyerahan tersimpan')};
+A.whkUp=x=>{const k=S.ivk.find(y=>y.id===x.dataset.id);whModal('Perbarui kondisi',whF('Kondisi','',`<select id="ws">${whOpt([['Dikembalikan','Dikembalikan (baik)'],['Rusak','Rusak'],['Hilang','Hilang']])}</select>`)+whF('Jumlah','',`<input id="wq" type="number" min="1" max="${k.qty}" value="${k.qty}">`)+whF('Alasan (wajib jika rusak/hilang)','wk'),'whkUpSave',k.id)};
+A.whkUpSave=x=>{const k=S.ivk.find(y=>y.id===x.dataset.id),st=whV('ws'),q=whN('wq'),al=whV('wk');
+ if(!k||k.status!=='Dipakai'||q<1||q>k.qty){toast('Jumlah tidak sesuai');return}if(st!=='Dikembalikan'&&!al){toast('Isi alasannya');return}
+ let t=k;if(q<k.qty){k.qty-=q;t={...k,id:uid('ik'),qty:q,log:k.log.slice()};S.ivk.unshift(t)}
+ t.status=st;t.tglSt=TODAY;t.log=t.log.concat(whLog(st+' '+q,al));if(st==='Dikembalikan'){const b=S.ivb.find(y=>y.id===t.bid);if(b)b.qty+=q}whDone('Kondisi diperbarui')};
+const whRep=()=>{const m=U.whBln||TODAY.slice(0,7),has=d=>String(d||'').startsWith(m),al=k=>k.log[k.log.length-1].ket;
+ return[['Stok masuk',['Tanggal','Kode','Barang','Jumlah','Catatan'],S.ivm.filter(x=>has(x.tgl)).map(x=>[x.tgl,whB(x.bid).kode,whB(x.bid).nama,x.qty,x.ket])],
+ ['Inventaris karyawan',['Tanggal','Teknisi','Barang','Jumlah','Kondisi'],S.ivk.filter(k=>has(k.tgl)).map(k=>[k.tgl,whE(k.emp),whB(k.bid).nama,k.qty,k.status])],
+ ['Barang rusak dan hilang',['Tanggal','Teknisi','Barang','Jumlah','Kondisi','Alasan'],S.ivk.filter(k=>['Rusak','Hilang'].includes(k.status)&&has(k.tglSt)).map(k=>[k.tglSt,whE(k.emp),whB(k.bid).nama,k.qty,k.status,al(k)])]]};
+V.whl=()=>whHead('Laporan Gudang','Stok masuk, inventaris karyawan, serta barang rusak dan hilang per bulan.')
+ +`<div class="card"><div class="row" style="gap:10px"><input type="month" value="${U.whBln||TODAY.slice(0,7)}" data-chg="whBln"><button class="btn" data-act="whCsv">Unduh CSV</button></div></div>`
+ +whRep().map(([t,h,r])=>whCard(t,whTbl(h,r.map(x=>x.map(c=>esc(String(c))))))).join('');
+CH.whBln=el=>{U.whBln=el.value;render()};
+A.whCsv=()=>{const q=v=>'"'+String(v).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"';
+ saveFile('laporan-gudang-'+(U.whBln||TODAY.slice(0,7))+'.csv','\ufeff'+whRep().map(([t,h,r])=>[[t],h,...r].map(x=>x.map(q).join(',')).join('\r\n')).join('\r\n\r\n'))};
+</script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body>
 </html>
