@@ -3264,14 +3264,16 @@ const BLN_F=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus',
 const absBulanTxt=mo=>{const [y,m]=mo.split('-').map(Number);return BLN_F[m-1]+' '+y};
 function absRekapData(mo){
  const [y,m]=mo.split('-').map(Number),days=new Date(y,m,0).getDate(),ds=[],full=[];
- for(let d=1;d<=days;d++){const t=mo+'-'+pad(d);if(isHK(t)){full.push(t);if(t<=TODAY)ds.push(t)}}
- const rows=absList().map(e=>{let h=0,tl=0,iz=0,sk=0,al=0,mn=0;
+ for(let d=1;d<=days;d++){const t=mo+'-'+pad(d);full.push(t);if(t<=TODAY)ds.push(t)}
+ const rows=absList().map(e=>{let h=0,tl=0,iz=0,sk=0,al=0,mn=0,kosong=0;
+  const jd=((S.jdw||{})[mo]||{})[e.id];
   const dd=e.id===DIR_ID?ds.filter(t=>t>=dirStart()):ds;
   dd.forEach(t=>{const a=(S.att[t]||{})[e.id];
-   if(!a){if(t<TODAY)al++;return}
+   if(!a){if(t<TODAY&&(!jd||['P','S','M'].includes(jd[+t.slice(8)-1])))kosong++;return}
    if(a.s==='Hadir'){h++;if(isLate(a))tl++}else if(a.s==='Izin')iz++;else if(a.s==='Sakit')sk++;else if(a.s==='Menunggu')mn++;else al++});
-  const hk=full.length;
-  return{e,h,tl,iz,sk,al,mn,hk,pct:dd.length?Math.round(h/dd.length*100):0}});
+  al+=Math.max(0,kosong-(jd?0:4));
+  const hk=jd?jd.filter(c=>['P','S','M'].includes(c)).length:days-4,n=h+iz+sk+al+mn;
+  return{e,h,tl,iz,sk,al,mn,hk,pct:n?Math.round(h/n*100):0}});
  return{ds,full,rows}}
 const absLbl=(a,t)=>!a?(t<TODAY?'Alpa':'Belum absen'):a.s==='Hadir'?(isLate(a)?'Hadir, telat':'Hadir'):a.s==='Menunggu'?'Menunggu ACC':a.s;
 const absLocTxt=p=>p?(p.lat+', '+p.lng+(p.ok===false?' (di luar area '+p.d+' m)':p.ok?' (dalam area)':'')):'';
@@ -3313,7 +3315,7 @@ function absXlsSheets(mo){
   hd(['No','Nama','Jabatan','Hari kerja','Hadir','Telat','Izin','Sakit','Alpa','Menunggu ACC','Kehadiran (%)']),
   ...rows.map((r,i)=>[[i+1,2],[r.e.nama||'',2],[r.e.jabatan||'',2],[r.hk,2],[r.h,2],[r.tl,2],[r.iz,2],[r.sk,2],[r.al,2],[r.mn,2],[r.pct,2]])]};
  const det=[];ds.forEach(t=>{absList().forEach(e=>{if(e.id===DIR_ID&&t<dirStart())return;const a=(S.att[t]||{})[e.id];
-  det.push([[t,2],[HARI_F[pd(t).getDay()],2],[e.nama||'',2],[e.jabatan||'',2],[absLbl(a,t),2],[a?(a.in||a.inP||''):'',2],[a?(a.out||''):'',2],[a?absLocTxt(a.loc):'',2],[a?absLocTxt(a.locOut):'',2]])})});
+  det.push([[t,2],[HARI_F[pd(t).getDay()],2],[e.nama||'',2],[e.jabatan||'',2],[!a&&t<TODAY?'Tidak absen':absLbl(a,t),2],[a?(a.in||a.inP||''):'',2],[a?(a.out||''):'',2],[a?absLocTxt(a.loc):'',2],[a?absLocTxt(a.locOut):'',2]])})});
  const detail={name:'Detail Harian',widths:[12,10,28,16,16,9,9,36,36],freeze:4,rows:[[['DETAIL ABSENSI HARIAN',3]],[['Periode: '+bl]],[],hd(['Tanggal','Hari','Nama','Jabatan','Status','Masuk','Pulang','Lokasi masuk','Lokasi pulang']),...det]};
  return[rekap,detail]}
 A.absXls=()=>{if(!SES||!ABS_ROLES.includes(SES.role)){toast('Tidak punya akses');return}
