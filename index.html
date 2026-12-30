@@ -3837,7 +3837,7 @@ A.pegAktif=b=>{const e=(S.empsOld||[]).find(x=>x.id===b.dataset.id);if(e)akAktif
 </script>
 <script>
 /* Cek versi baru di server tiap 5 menit. Setiap rilis, ganti angka APP_VER. */
-const APP_VER='2026-12-30.5';
+const APP_VER='2026-12-30.6';
 setInterval(async()=>{try{
  const m=$('#modal');if(!SES||!location.protocol.startsWith('http')||!m||!m.hidden)return;
  const t=await(await fetch(location.pathname+'?cek='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const APP_VER='([^']+)'/)||[])[1];
@@ -3973,6 +3973,53 @@ V.whl=()=>whHead('Laporan Gudang','Stok masuk, inventaris karyawan, serta barang
 CH.whBln=el=>{U.whBln=el.value;render()};
 A.whCsv=()=>{const q=v=>'"'+String(v).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"';
  saveFile('laporan-gudang-'+(U.whBln||TODAY.slice(0,7))+'.csv','\ufeff'+whRep().map(([t,h,r])=>[[t],h,...r].map(x=>x.map(q).join(',')).join('\r\n')).join('\r\n\r\n'))};
+</script>
+<script>
+/* ---------- Pembayaran DP + rekap tagihan ---------- */
+TABS2.push(['dpx','Tagihan DP']);TABS.push(['dpx','Tagihan DP']);ICON.dpx=ICON.kas;
+{const _at=allowedTabs;allowedTabs=function(){const t=_at().filter(x=>x[0]!=='dpx');if(SES&&canKas()){const k=t.findIndex(x=>x[0]==='kas');t.splice(k<0?t.length:k+1,0,['dpx','Tagihan DP'])}return t}}
+const dpParts=(i,jml)=>{const sp=invSplit(i),f=jml/invTot(i).tot,mat=Math.round(sp.mat*f),ppn=Math.round(sp.ppn*f);return{jasa:jml-mat-ppn,mat,ppn}};
+function dpTx(i,p,akun,bankId,tgl,pre,lbl){[['jasa','Jasa servis'],['mat','Penjualan material'],['ppn','PPN Keluaran']].forEach(([k,kat])=>{const id=pre+i.id+k;
+ if(p[k]>0&&!S.tx.some(t=>t.id===id))S.tx.push({id,tgl,jenis:'Pemasukan',kat,ket:lbl+' '+i.no+' - '+i.nama,akun,bankId:akun==='Bank'?bankId||'':'',bankNm:akun==='Bank'?bankNmById(bankId):'',jml:p[k],ref:i.no,sp:true})})}
+function dpSync(){let ch=false;(S.inv||[]).forEach(i=>{const d=i.dp;if(!d||d.catat||i.status==='Lunas'||!okInv(i)||d.jml>=invTot(i).tot)return;
+ dpTx(i,dpParts(i,d.jml),d.akun,d.bankId,d.tgl,'dp-','DP');d.catat=true;ch=true});if(ch)save()}
+const dpRek=()=>{const B=S.set.banks||[];return[['Kas','Kas Kecil'],...B.map(b=>[b.id,'Bank: '+bankLbl(b)])]};
+const dpSet=(i,jml,ke,tempo)=>{i.dp={jml,tgl:TODAY,akun:ke==='Kas'?'Kas':'Bank',bankId:ke==='Kas'?'':ke};i.tempo=tempo};
+/* Kasir: cara bayar DP (disimpan sebagai termin + uang muka) */
+{const _v=V.kas;V.kas=()=>{const i0=K.editId&&S.inv.find(x=>x.id===K.editId);if(K.bayar===undefined&&i0&&i0.dp){K.bayar='dp';K.dpJml=i0.dp.jml;K.dpKe=i0.dp.akun==='Kas'?'Kas':i0.dp.bankId;K.dpTgl=i0.tempo;K.top=i0.top||7;K.bankId=i0.bankId||'';K.tAkun=i0.tagihAkun||'Bank'}
+ let h=_v().replace(/(<option value="termin"[^>]*>Termin \(TOP\)<\/option>)/,'$1<option value="dp"'+(K.bayar==='dp'?' selected':'')+'>DP (uang muka, sisanya menyusul)</option>');
+ if(K.bayar==='dp')h=h.replace('<div id="ksum"',`<div class="fgrid">${whF('Jumlah DP (Rp)','',`<input type="number" min="1" value="${K.dpJml||''}" data-chg="dpJml">`)}${whF('DP diterima di','',`<select data-chg="dpKe">${whOpt(dpRek(),K.dpKe)}</select>`)}${whF('Perkiraan tanggal pelunasan','',`<input type="date" min="${K.tgl}" value="${K.dpTgl||addD(K.tgl,7)}" data-chg="dpTgl">`)}</div><div id="ksum"`);
+ return h}}
+CH.dpJml=el=>{K.dpJml=Math.max(0,Math.round(Number(el.value)||0))};CH.dpKe=el=>{K.dpKe=el.value};CH.dpTgl=el=>{K.dpTgl=el.value};
+{const _k=A.kSave;A.kSave=function(b,e){if(K.bayar!=='dp')return _k.apply(this,arguments);
+ const jml=K.dpJml,ke=K.dpKe||'Kas',tg=K.dpTgl||addD(K.tgl,7),eid=K.editId,n=S.inv.length;
+ if(!(jml>0)||tg<K.tgl){toast('Isi jumlah DP dan tanggal pelunasan yang benar');return}
+ K.bayar='termin';K.top=Math.max(1,diffD(tg,K.tgl));const r=_k.apply(this,arguments);
+ const i=eid?(K.editId!==eid&&S.inv.find(x=>x.id===eid)):(S.inv.length>n&&S.inv[S.inv.length-1]);
+ if(!i){K.bayar='dp';return r}
+ if(!(i.dp&&i.dp.catat)){if(jml<invTot(i).tot)dpSet(i,jml,ke,tg);else toast('DP harus lebih kecil dari total. Invoice tersimpan tanpa DP.',6000)}else i.tempo=tg;
+ K.dpJml=0;K.dpTgl='';save();render();return r}}
+/* Pelunasan sisa */
+{const _p=A.payInv;A.payInv=function(b,e){const i=S.inv.find(x=>x.id===b.dataset.id);if(!i||!i.dp||!i.dp.catat||i.status==='Lunas')return _p.apply(this,arguments);
+ const sisa=invTot(i).tot-i.dp.jml;whModal('Lunasi sisa '+rp(sisa),whF('Uang diterima di','',`<select id="wr">${whOpt(dpRek())}</select>`),'dpLunas',i.id)}}
+A.dpLunas=x=>{const i=S.inv.find(y=>y.id===x.dataset.id);if(!i||i.status==='Lunas')return;const ke=whV('wr'),all=invSplit(i),p=dpParts(i,i.dp.jml);
+ dpTx(i,{jasa:all.jasa-p.jasa,mat:all.mat-p.mat,ppn:all.ppn-p.ppn},ke==='Kas'?'Kas':'Bank',ke==='Kas'?'':ke,TODAY,'ln-','Pelunasan');
+ i.status='Lunas';i.lunasTgl=TODAY;notify(['direktur','adminjual','adminops'],'Invoice lunas',i.no+' · '+i.nama,{tipe:'ok',tab:'inv'});whDone('Lunas, sisa tercatat di Keuangan')};
+/* Rekap */
+A.dpNew=x=>{const i=S.inv.find(y=>y.id===x.dataset.id);whModal('Catat DP '+esc(i.no),whF('Jumlah DP (total '+rp(invTot(i).tot)+')','',`<input id="wq" type="number" min="1">`)+whF('Diterima di','',`<select id="wr">${whOpt(dpRek())}</select>`)+whF('Perkiraan pelunasan','',`<input id="wt" type="date" min="${TODAY}" value="${addD(TODAY,7)}">`),'dpNewOk',i.id)};
+A.dpNewOk=x=>{const i=S.inv.find(y=>y.id===x.dataset.id),j=whN('wq'),tg=whV('wt');if(!i||i.dp||i.status==='Lunas')return;if(!(j>0&&j<invTot(i).tot)||!tg){toast('DP harus lebih dari 0 dan di bawah total');return}
+ dpSet(i,j,whV('wr'),tg);dpSync();whDone('DP tersimpan')};
+A.dpTgl=x=>{const i=S.inv.find(y=>y.id===x.dataset.id);whModal('Ubah tanggal pelunasan',whF('Perkiraan pelunasan','',`<input id="wt" type="date" value="${i.tempo}">`),'dpTglOk',i.id)};
+A.dpTglOk=x=>{const i=S.inv.find(y=>y.id===x.dataset.id),t=whV('wt');if(!i||!t)return;i.tempo=t;whDone('Tanggal diperbarui')};
+V.dpx=()=>{const U0=S.inv.filter(i=>i.status!=='Lunas'&&okInv(i)),L=S.inv.filter(i=>i.dp&&i.status!=='Lunas'&&i.appr!=='Ditolak').sort((a,b)=>a.tempo<b.tempo?-1:1),sisa=i=>invTot(i).tot-i.dp.jml;
+ const st=i=>{if(!i.dp.catat)return'<span class="pill p-Belum">Menunggu ACC invoice</span>';const h=diffD(i.tempo,TODAY);return h<0?`<span class="pill p-Batal">Lewat ${-h} hari</span>`:h===0?'<span class="pill p-Belum">Hari ini</span>':`<span class="pill p-Aman">${h} hari lagi</span>`};
+ return `<div class="head"><div><h1>Tagihan DP</h1><p>${L.length} invoice belum lunas, total sisa ${rp(sum(L,sisa))}.</p></div></div>`
+ +`<div class="card">${whPg('dpx',L,['Invoice','Pelanggan','Total','DP','Sisa','Pelunasan','Status',''],i=>[esc(i.no),esc(i.nama),rp(invTot(i).tot),rp(i.dp.jml),rp(sisa(i)),fd(i.tempo),st(i),(i.dp.catat?`<button class="btn sm pri" data-act="payInv" data-id="${i.id}">Lunasi</button> `:'')+`<button class="btn sm" data-act="dpTgl" data-id="${i.id}">Ubah tanggal</button>`+(i.hp?` <a class="btn sm wa" target="_blank" rel="noopener" href="${waLink(i.hp,`Yth. ${i.nama}, kami mengingatkan sisa pembayaran invoice ${i.no} sebesar ${rp(sisa(i))}, rencana pelunasan ${fd(i.tempo)}. Terima kasih.`)}">WA</a>`:'')])}</div>`
+ +whCard('Catat DP untuk invoice yang belum lunas',whPg('dpn',U0.filter(i=>!i.dp),['Invoice','Pelanggan','Total',''],i=>[esc(i.no),esc(i.nama),rp(invTot(i).tot),`<button class="btn sm" data-act="dpNew" data-id="${i.id}">Catat DP</button>`]))};
+const dpInfo=i=>i&&i.dp?`DP ${rp(i.dp.jml)} · Sisa ${i.status==='Lunas'?rp(0):rp(invTot(i).tot-i.dp.jml)}${i.status==='Lunas'?'':' · Rencana pelunasan '+fd(i.tempo)}`:'';
+{const _h=invHTML;invHTML=function(i){return _h.apply(this,arguments)+(i&&i.dp?`<div style="text-align:right;font-weight:700;margin-top:8px">${dpInfo(i)}</div>`:'')}}
+{const _t=invText;invText=function(i){return _t.apply(this,arguments)+(i&&i.dp?'\n'+dpInfo(i):'')}}
+{const _r=render;render=function(){if(SES&&canKas())dpSync();return _r.apply(this,arguments)}}
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body>
