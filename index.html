@@ -4029,19 +4029,19 @@ const dpInfo=i=>i&&i.dp?`DP ${rp(i.dp.jml)} · Sisa ${i.status==='Lunas'?rp(0):r
 /* Tahap 1: akses Amel & Zahra, target sales per part number, bonus */
 (function(){
 const R=()=>SES&&SES.role;
-ROLE_L.adminjual='Admin Keuangan & Sales';ROLE_L.adminops='Admin Kasir & CS';
+ROLE_L.adminops='Admin Keuangan & Sales';ROLE_L.adminjual='Admin Kasir & CS';
 if(typeof REG_ROLES!=='undefined')REG_ROLES.forEach(r=>{if(ROLE_L[r[0]]&&/^admin(jual|ops)$/.test(r[0]))r[1]=ROLE_L[r[0]]});
-const MENU={adminjual:['dash','dkeu','keu','jur','inv','cetak','pnw','lap','kin','payroll','abs'],
- adminops:['dash','job','kas','inv','cetak','wa','srt','sewa','kin','payroll','abs']};
+const MENU={adminops:['dash','dkeu','keu','jur','inv','cetak','pnw','lap','kin','payroll','abs'],
+ adminjual:['dash','job','kas','inv','cetak','wa','srt','sewa','kin','payroll','abs']};
 const _at=allowedTabs;allowedTabs=function(){const t=_at(),m=MENU[R()];if(!m)return t;
  const all=t.concat(TABS2.filter(x=>m.includes(x[0])&&!t.some(y=>y[0]===x[0])));
  return all.filter(x=>m.includes(x[0]))};
 /* Zahra: hanya slip gaji sendiri */
-if(V.payroll){const _p=V.payroll;V.payroll=()=>{if(R()==='adminops')U.paysub='slip';return _p()}}
+if(V.payroll){const _p=V.payroll;V.payroll=()=>{if(R()==='adminjual')U.paysub='slip';return _p()}}
 
 const DEF=[['RAC Fokus Inverter',170e6,1,1.5],['RAC Standar',300e6,.8,1],['LCAC (Ceiling, Cassette, Duct)',300e6,.8,1],['AC Khusus (Free Match, GMVS Duo & Airy)',102e6,1.5,2],['FLIFE',180e6,.8,1],['CAC',200e6,2,3]].map(x=>({n:x[0],t:x[1],a:x[2],b:x[3],pn:''}));
 const cats=()=>S.set.kpi||DEF, bln=()=>U.bm||TODAY.slice(0,7);
-const sellers=()=>salesL().concat(S.emps.filter(e=>e.role==='adminjual'));
+const sellers=()=>salesL().concat(S.emps.filter(e=>e.role==='adminops'));
 const lunas=()=>S.inv.filter(i=>okInv(i)&&i.status==='Lunas'&&String(i.lunasTgl||i.tgl).startsWith(bln()));
 const pns=c=>c.pn.toUpperCase().split(/[\n,;\t]+/).map(x=>x.trim()).filter(Boolean);
 function omzet(sid){const C=cats(),P=C.map(pns),o=C.map(()=>0);
@@ -4067,8 +4067,8 @@ A.kpiSave=()=>{if(!isAp())return;S.set.kpi=cats().map((c,k)=>({n:c.n,t:+$('#kt'+
 CH.bm=el=>{if(el.value){U.bm=el.value;render()}};
 const pick=()=>`<label class="f">Bulan bonus<input type="month" data-chg="bm" value="${bln()}"></label>`;
 const _k=V.kin;V.kin=()=>{const r=R();let x='';
- if(r==='adminjual')return pick()+sellers().filter(e=>e.id===SES.empId).map(salesCard).join('');
- if(r==='adminops')x=zahraCard();
+ if(r==='adminops')return pick()+sellers().filter(e=>e.id===SES.empId).map(salesCard).join('');
+ if(r==='adminjual')x=zahraCard();
  if(r==='direktur'||r==='admin')x=(isAp()?editor():'')+sellers().map(salesCard).join('')+zahraCard();
  return _k()+pick()+x};
 if(V.ber){const _b=V.ber;V.ber=()=>_b()+(R()==='sales'?pick()+sellers().filter(e=>e.id===SES.empId).map(salesCard).join(''):'')}
@@ -4077,7 +4077,7 @@ CH.kSales=el=>{K.sales=el.value};
 const _kas=V.kas;V.kas=()=>(U.ksub==='inv'?'':`<div class="card"><label class="f">Nama sales (wajib untuk penjualan barang)<select data-chg="kSales"><option value="">Pilih sales...</option>${sellers().map(e=>`<option value="${e.id}"${K.sales===e.id?' selected':''}>${esc(e.nama)}</option>`).join('')}</select></label></div>`)+_kas();
 const _s=A.kSave;A.kSave=function(){const sl=K.sales;if(!sl&&K.lines.some(x=>x.k[0]==='B')){toast('Pilih nama sales dulu');return}
  const n=S.inv.length;_s.apply(this,arguments);if(S.inv.length>n&&sl){S.inv[S.inv.length-1].sales=sl;save()}};
-window.bonusOf=(id,m)=>{const old=U.bm;U.bm=m;let t=0;const e=S.emps.find(x=>x.id===id);if(e&&sellers().includes(e)){const o=omzet(id);cats().forEach((c,k)=>{const p=c.t?o[k]/c.t*100:0;t+=o[k]*(p>=100?c.b:p>=80?c.a:0)/100})}if(e&&e.role==='adminops'){const d=document.createElement('div');d.innerHTML=zahraCard();t+=+((d.querySelector('h3').textContent.split('·')[1]||'').replace(/[^0-9]/g,''))}U.bm=old;return t};
+window.bonusOf=(id,m)=>{const old=U.bm;U.bm=m;let t=0;const e=S.emps.find(x=>x.id===id);if(e&&sellers().includes(e)){const o=omzet(id);cats().forEach((c,k)=>{const p=c.t?o[k]/c.t*100:0;t+=o[k]*(p>=100?c.b:p>=80?c.a:0)/100})}if(e&&e.role==='adminjual'){const d=document.createElement('div');d.innerHTML=zahraCard();t+=+((d.querySelector('h3').textContent.split('·')[1]||'').replace(/[^0-9]/g,''))}U.bm=old;return t};
 if(S&&SES)render();
 })();
 </script>
@@ -4085,8 +4085,8 @@ if(S&&SES)render();
 /* Tahap 2: jadwal, cuti, tukar shift, rekap, bonus ke payroll, rute WA */
 (function(){
 const R=()=>SES&&SES.role,JAM={P:'09:00',S:'11:00',M:'21:00'};
-const i=ABS_ROLES.indexOf('adminops');if(i>=0)ABS_ROLES.splice(i,1);
-const boss=()=>isAp()||R()==='admin',kel=()=>boss()||R()==='adminjual';
+const i=ABS_ROLES.indexOf('adminjual');if(i>=0)ABS_ROLES.splice(i,1);
+const boss=()=>isAp()||R()==='admin',kel=()=>boss()||R()==='adminops';
 const me=()=>SES.empId||(S.emps.find(e=>e.nama===SES.nama)||{}).id;
 const nm=id=>(S.emps.find(e=>e.id===id)||{nama:'-'}).nama;
 const mo=()=>U.jm||TODAY.slice(0,7),days=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
@@ -4097,7 +4097,7 @@ const bulan=()=>`<label class="f">Bulan<input type="month" data-chg="jm" value="
 CH.jm=el=>{if(el.value){U.jm=el.value;render()}};
 const xlsx=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 function jadwal(){const m=mo(),D=[...Array(days(m))].map((_,k)=>k+1);
- return bulan()+(kel()?`<div class="card"><h3>Upload jadwal (Excel)</h3><p>Kolom nama, lalu tanggal 1 sampai akhir bulan di kolom sebelahnya. Pilih bulan dulu. Kode: P, S, M, X, SKLH, CUTI.</p><input type="file" accept=".xlsx,.xls" data-chg="jUp"></div>`:'')+
+ return bulan()+(kel()?`<div class="card"><h3>Upload jadwal (Excel)</h3><p>Kolom nama, lalu tanggal 1 sampai akhir bulan di kolom sebelahnya. Pilih bulan dulu. Kode: P, S, M, X, SKLH, CUTI.</p><button class="btn" data-act="jTpl">Unduh template Excel</button> <input type="file" accept=".xlsx,.xls" data-chg="jUp"></div>`:'')+
  `<div class="card">${tbl(['Nama',...D],S.emps.map(e=>`<tr><td>${esc(e.nama)}</td>${D.map(d=>`<td>${kel()?`<input size="3" data-chg="jSet" data-e="${e.id}" data-d="${d}" value="${esc(code(m,e.id,d))}">`:esc(code(m,e.id,d))}</td>`).join('')}</tr>`).join(''))}</div>`}
 CH.jSet=el=>{if(!kel())return;setCode(mo()+'-'+pad(+el.dataset.d),el.dataset.e,el.value.trim().toUpperCase());save()};
 CH.jUp=async el=>{const f=el.files&&el.files[0];if(!f||!kel()||el.dataset.busy)return;el.dataset.busy=1;const m=mo();
@@ -4106,7 +4106,7 @@ CH.jUp=async el=>{const f=el.files&&el.files[0];if(!f||!kel()||el.dataset.busy)r
   const rows=XLSX.utils.sheet_to_json(sh,{header:1,defval:''}),miss=[];let n=0;
   rows.forEach(r=>{const k=r.findIndex(x=>typeof x==='string'&&/^[A-Za-z]{3,}/.test(x.trim()));if(k<0)return;const cs=r.slice(k+1,k+1+days(m)).map(x=>String(x).trim().toUpperCase());
    if(!cs.some(x=>/^(P|S|M|X|SKLH|CUTI)$/.test(x))||cs.filter(x=>x.length===1).length<3)return;
-   const w=r[k].trim().toLowerCase().split(/\s+/)[0],hit=S.emps.filter(e=>e.nama.toLowerCase().split(/\s+/)[0]===w);
+   const w=r[k].trim().toLowerCase().split(/\s+/)[0],full=S.emps.filter(e=>e.nama.toLowerCase()===r[k].trim().toLowerCase()),hit=full.length===1?full:S.emps.filter(e=>e.nama.toLowerCase().split(/\s+/)[0]===w);
    if(hit.length!==1){miss.push(r[k]);return}cs.forEach((v,d)=>setCode(m+'-'+pad(d+1),hit[0].id,v));n++});
   save();render();toast(n+' jadwal masuk'+(miss.length?'. Tidak cocok: '+miss.join(', '):''))
  }catch(e){console.error(e);toast('File gagal dibaca')}};
@@ -4136,12 +4136,16 @@ function rows(){const m=mo();return S.emps.map(e=>{let k=0,h=0,l=0,a=0,x=0;for(l
  return{Nama:e.nama,'Hari kerja':k,Hadir:h,Terlambat:l,'Tidak hadir':a,'Masuk saat libur':x}})}
 function rekap(){const r=rows();return bulan()+`<div class="card"><h3>Rekap sesuai jadwal</h3><button class="btn pri" data-act="jX">Unduh Excel</button>${tbl(Object.keys(r[0]||{Nama:''}),r.map(v=>`<tr>${Object.values(v).map(c=>`<td>${esc(String(c))}</td>`).join('')}</tr>`).join(''))}</div>`}
 A.jX=async()=>{if(!kel())return;try{await xlsx();const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,XLSX.utils.json_to_sheet(rows()),'Rekap');XLSX.writeFile(b,'rekap-shift-'+mo()+'.xlsx')}catch(e){toast('Gagal mengunduh')}};
+A.jTpl=async()=>{if(!kel())return;try{await xlsx();const m=mo(),n=days(m),D=[...Array(n)].map((_,k)=>k+1),b=XLSX.utils.book_new();
+ const ws=XLSX.utils.aoa_to_sheet([['Nama',...D],...S.emps.map(e=>[e.nama,...D.map(d=>code(m,e.id,d))])]);ws['!cols']=[{wch:22},...D.map(()=>({wch:5}))];XLSX.utils.book_append_sheet(b,ws,'Jadwal');
+ XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet([['Kode','Arti'],['P','Pagi 09:00-18:00'],['S','Siang 11:00-20:00'],['M','Malam 21:00-06:00'],['X','Libur'],['SKLH','Sekolah'],['CUTI','Cuti']]),'Keterangan');
+ XLSX.writeFile(b,'template-jadwal-'+m+'.xlsx')}catch(e){toast('Gagal mengunduh template')}};
 A.jT=b=>{U.jt=b.dataset.v;render()};
 const _abs=V.abs;V.abs=()=>{const t=U.jt||'a',it=[['a','Absensi'],['j','Jadwal Kerja'],['c','Cuti & Tukar Shift']].concat(kel()?[['r','Rekap Shift']]:[]);
  return `<div class="tabs">${it.map(x=>`<button class="chip" aria-pressed="${t===x[0]}" data-act="jT" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`+(t==='j'?jadwal():t==='c'?cuti():t==='r'&&kel()?rekap():_abs())};
 /* Bonus ke draft payroll */
-if(V.payroll){const _p=V.payroll;V.payroll=()=>(['adminjual','admin'].includes(R())?'<div class="card"><button class="btn" data-act="payBonus">Masukkan bonus ke draft gaji yang sedang dibuka</button></div>':'')+_p()}
-A.payBonus=()=>{const p=(S.pay||[]).find(x=>x.id===U.payId);if(!p||!['adminjual','admin'].includes(R())){toast('Buka salah satu payroll dulu');return}let n=0;
+if(V.payroll){const _p=V.payroll;V.payroll=()=>(['adminops','admin'].includes(R())?'<div class="card"><button class="btn" data-act="payBonus">Masukkan bonus ke draft gaji yang sedang dibuka</button></div>':'')+_p()}
+A.payBonus=()=>{const p=(S.pay||[]).find(x=>x.id===U.payId);if(!p||!['adminops','admin'].includes(R())){toast('Buka salah satu payroll dulu');return}let n=0;
  p.rows.forEach(r=>{if(!['Draft','Ditolak',undefined].includes(r.st))return;const jml=Math.round(bonusOf(r.eid,p.bln)),old=sum(r.extra.filter(x=>x.n==='Bonus target'),x=>x.jml);
   r.extra=r.extra.filter(x=>x.n!=='Bonus target');if(jml){r.extra.push({n:'Bonus target',jenis:'Tambahan',jml});n++}r.tambah+=jml-old;r.total+=jml-old});save();render();toast('Bonus masuk ke '+n+' karyawan')};
 /* Rute teknisi via WA */
@@ -4154,7 +4158,7 @@ if(S&&SES)render();
 <script>
 /* Edit jurnal oleh admin */
 (function(){
-const boleh=()=>!!SES&&['adminjual','direktur'].includes(SES.role);
+const boleh=()=>!!SES&&['adminops','direktur'].includes(SES.role);
 const _d=A.jrDet,_a=A.apDet;
 A.jrDet=(b,e)=>{_d(b,e);if(!boleh())return;const tx=S.tx.filter(t=>jKey(t)===b.dataset.key),h=$('#modal h2');if(!h||!tx.length)return;
  h.parentNode.insertAdjacentHTML('beforeend','<div style="margin-top:12px"><b>Ubah jurnal</b>'+tx.map(t=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(t.ket)} · ${rp(t.jml)}</span><button class="btn sm" data-act="jrUbah" data-id="${t.id}">Ubah</button></div>`).join('')+'</div>')};
@@ -4164,6 +4168,14 @@ A.jrUbah=b=>{const t=S.tx.find(x=>x.id===b.dataset.id);if(!boleh()||!t)return;co
   v.bankId=v.akun==='Bank'?(v.bankId||''):'';v.bankNm=v.akun==='Bank'?bankNmById(v.bankId):'';
   const lama=t.tgl+' · '+t.ket+' · '+rp(t.jml);Object.assign(t,v);logAksi('Ubah jurnal',jKey(t),'Sebelumnya: '+lama);save();render();toast('Jurnal diubah')})};
 })();
+</script>
+<script>
+/* Pemberitahuan pembaruan, sekali per pengguna per perangkat */
+(function(){const K=()=>'upd-2027-01-'+(SES.empId||SES.nama||SES.role);
+A.upOk=()=>{try{localStorage.setItem(K(),'1')}catch(e){}$('#modal').hidden=true};
+let shown={};const cek=()=>{if(!S||!SES||!$('#modal').hidden||shown[K()])return;let v;try{v=localStorage.getItem(K())}catch(e){}shown[K()]=1;if(v)return;
+ modal(`<h2 style="font-size:20px">Aplikasi sudah diperbarui</h2><ul><li>Menu Absensi: ada Jadwal Kerja, Cuti dan Tukar Shift.</li><li>Cuti dan tukar shift disetujui Direktur.</li><li>Jam terlambat mengikuti shift pada jadwal (P, S, M).</li><li>Menu tiap admin diatur ulang sesuai tugas.</li><li>Target penjualan dan bonus ada di menu Kinerja.</li></ul><button class="btn pri" data-act="upOk">Mengerti</button>`)};
+setInterval(cek,1500)})();
 </script>
 </body>
 </html>
