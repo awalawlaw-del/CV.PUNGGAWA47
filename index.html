@@ -1298,7 +1298,8 @@ const prevDay=t=>{const d=pd(t);d.setDate(d.getDate()-1);return iso(d)};
 /* tanggal catatan yang dipakai untuk absen sekarang: shift 2 yang kemarin masuk tapi belum pulang -> catatan kemarin */
 function absKey(id){const a=(S.att[TODAY]||{})[id];if(a)return TODAY;if(new Date().getHours()>=14)return TODAY;const y=prevDay(TODAY),b=(S.att[y]||{})[id];
  return b&&b.sh===2&&b.s==='Hadir'&&!b.out&&!b.outP?y:TODAY}
-const isLate=r=>{if(!r)return false;const o=typeof r==='object',t=o?r.in:r,sh=o?r.sh:1;if(!t)return false;
+const jdwCode=r=>{for(const d in S.att)for(const e in S.att[d])if(S.att[d][e]===r)return ((((S.jdw||{})[d.slice(0,7)]||{})[e])||[])[+d.slice(8)-1];return ''};
+const isLate=r=>{if(!r)return false;if(typeof r==='object'&&r.in){const c=jdwCode(r),j={P:'09:00',S:'11:00',M:'21:00'}[c];if(j){const t=String(r.in).replace('.',':');return t>j||(c==='M'&&t<'12:00')}}const o=typeof r==='object',t=o?r.in:r,sh=o?r.sh:1;if(!t)return false;
  return sh===2?(t>S2M()||t<'12:00'):t>S.set.jamMasuk};
 V.abs=()=>{
   const day=S.att[TODAY]||{},E=S.emps;
@@ -4025,9 +4026,135 @@ const dpInfo=i=>i&&i.dp?`DP ${rp(i.dp.jml)} · Sisa ${i.status==='Lunas'?rp(0):r
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 <script>
+/* Tahap 1: akses Amel & Zahra, target sales per part number, bonus */
+(function(){
+const R=()=>SES&&SES.role;
+ROLE_L.adminjual='Admin Keuangan & Sales';ROLE_L.adminops='Admin Kasir & CS';
+if(typeof REG_ROLES!=='undefined')REG_ROLES.forEach(r=>{if(ROLE_L[r[0]]&&/^admin(jual|ops)$/.test(r[0]))r[1]=ROLE_L[r[0]]});
+const MENU={adminjual:['dash','dkeu','keu','jur','inv','cetak','pnw','lap','kin','payroll','abs'],
+ adminops:['dash','job','kas','inv','cetak','wa','srt','sewa','kin','payroll','abs']};
+const _at=allowedTabs;allowedTabs=function(){const t=_at(),m=MENU[R()];if(!m)return t;
+ const all=t.concat(TABS2.filter(x=>m.includes(x[0])&&!t.some(y=>y[0]===x[0])));
+ return all.filter(x=>m.includes(x[0]))};
+/* Zahra: hanya slip gaji sendiri */
+if(V.payroll){const _p=V.payroll;V.payroll=()=>{if(R()==='adminops')U.paysub='slip';return _p()}}
+
+const DEF=[['RAC Fokus Inverter',170e6,1,1.5],['RAC Standar',300e6,.8,1],['LCAC (Ceiling, Cassette, Duct)',300e6,.8,1],['AC Khusus (Free Match, GMVS Duo & Airy)',102e6,1.5,2],['FLIFE',180e6,.8,1],['CAC',200e6,2,3]].map(x=>({n:x[0],t:x[1],a:x[2],b:x[3],pn:''}));
+const cats=()=>S.set.kpi||DEF, bln=()=>U.bm||TODAY.slice(0,7);
+const sellers=()=>salesL().concat(S.emps.filter(e=>e.role==='adminjual'));
+const lunas=()=>S.inv.filter(i=>okInv(i)&&i.status==='Lunas'&&String(i.lunasTgl||i.tgl).startsWith(bln()));
+const pns=c=>c.pn.toUpperCase().split(/[\n,;\t]+/).map(x=>x.trim()).filter(Boolean);
+function omzet(sid){const C=cats(),P=C.map(pns),o=C.map(()=>0);
+ lunas().filter(i=>i.sales===sid).forEach(i=>{const sub=sum(i.items,x=>x.qty*x.harga),f=sub?Math.max(0,sub-(i.diskon||0))/sub:0;
+  i.items.forEach(x=>{if(!x.sid&&x.jenis!=='barang')return;const s=(S.stok||[]).find(y=>y.id===x.sid)||{},tx=[x.desc,s.nama,s.kode,s.pn].join(' ').toUpperCase();
+   let best=-1,len=0;P.forEach((l,k)=>l.forEach(p=>{if(p.length>len&&tx.includes(p)){best=k;len=p.length}}));
+   if(best>=0)o[best]+=x.qty*x.harga*f})});return o}
+const tbl=(h,b)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${b}</tbody></table></div>`;
+function salesCard(e){const o=omzet(e.id);let tot=0;
+ const rows=cats().map((c,k)=>{const p=c.t?o[k]/c.t*100:0,rate=p>=100?c.b:p>=80?c.a:0,bn=o[k]*rate/100;tot+=bn;
+  return `<tr><td>${esc(c.n)}</td><td>${rp(c.t)}</td><td>${rp(o[k])}</td><td>${p.toFixed(1)}%</td><td>${rp(bn)}</td></tr>`}).join('');
+ return `<div class="card"><h3>${esc(e.nama)} · bonus ${rp(tot)}</h3>${tbl(['Kategori','Target','Tercapai','%','Bonus'],rows)}</div>`}
+function zahraCard(){let tot=0;const L=lunas();
+ const rows=S.emps.filter(e=>isTek(e)).map(e=>{const n=S.orders.filter(o=>o.teknisi===e.id&&o.status==='Selesai'&&String(o.tgl).startsWith(bln())).length;
+  const jasa=sum(L.filter(i=>((S.orders.find(o=>o.id===i.ref)||{}).teknisi||i.tek)===e.id),i=>{const sub=sum(i.items,x=>x.qty*x.harga);return sub?sum(i.items.filter(x=>!x.sid&&x.jenis!=='barang'),x=>x.qty*x.harga)*Math.max(0,sub-(i.diskon||0))/sub:0});
+  const ok=e.target>0&&n>=e.target,bn=ok?jasa*.02:0;tot+=bn;
+  return `<tr><td>${esc(e.nama)}</td><td>${n} / ${e.target||0}</td><td>${rp(jasa)}</td><td>${ok?'Tercapai':'Belum'}</td><td>${rp(bn)}</td></tr>`}).join('');
+ return `<div class="card"><h3>Bonus Admin Kasir & CS (2% jasa lunas) · ${rp(tot)}</h3>${tbl(['Teknisi','Job / target','Jasa lunas','Status','Bonus'],rows)}</div>`}
+function editor(){return `<div class="card"><h3>Atur target penjualan (per orang, per bulan)</h3><p>Part number satu per baris (bisa tempel dari Excel). Harus tertulis di nama barang stok.</p>${cats().map((c,k)=>`<details><summary>${esc(c.n)}</summary>
+ <label class="f">Target (Rp)<input type="number" id="kt${k}" value="${c.t}"></label><label class="f">% bonus min. 80%<input type="number" step="0.1" id="ka${k}" value="${c.a}"></label>
+ <label class="f">% bonus 100%<input type="number" step="0.1" id="kb${k}" value="${c.b}"></label><label class="f">Part number<textarea id="kp${k}" rows="4">${esc(c.pn)}</textarea></label></details>`).join('')}<button class="btn pri" data-act="kpiSave">Simpan target</button></div>`}
+A.kpiSave=()=>{if(!isAp())return;S.set.kpi=cats().map((c,k)=>({n:c.n,t:+$('#kt'+k).value||0,a:+$('#ka'+k).value||0,b:+$('#kb'+k).value||0,pn:$('#kp'+k).value}));save();render();toast('Target disimpan')};
+CH.bm=el=>{if(el.value){U.bm=el.value;render()}};
+const pick=()=>`<label class="f">Bulan bonus<input type="month" data-chg="bm" value="${bln()}"></label>`;
+const _k=V.kin;V.kin=()=>{const r=R();let x='';
+ if(r==='adminjual')return pick()+sellers().filter(e=>e.id===SES.empId).map(salesCard).join('');
+ if(r==='adminops')x=zahraCard();
+ if(r==='direktur'||r==='admin')x=(isAp()?editor():'')+sellers().map(salesCard).join('')+zahraCard();
+ return _k()+pick()+x};
+if(V.ber){const _b=V.ber;V.ber=()=>_b()+(R()==='sales'?pick()+sellers().filter(e=>e.id===SES.empId).map(salesCard).join(''):'')}
+/* Nama sales di Kasir */
+CH.kSales=el=>{K.sales=el.value};
+const _kas=V.kas;V.kas=()=>(U.ksub==='inv'?'':`<div class="card"><label class="f">Nama sales (wajib untuk penjualan barang)<select data-chg="kSales"><option value="">Pilih sales...</option>${sellers().map(e=>`<option value="${e.id}"${K.sales===e.id?' selected':''}>${esc(e.nama)}</option>`).join('')}</select></label></div>`)+_kas();
+const _s=A.kSave;A.kSave=function(){const sl=K.sales;if(!sl&&K.lines.some(x=>x.k[0]==='B')){toast('Pilih nama sales dulu');return}
+ const n=S.inv.length;_s.apply(this,arguments);if(S.inv.length>n&&sl){S.inv[S.inv.length-1].sales=sl;save()}};
+window.bonusOf=(id,m)=>{const old=U.bm;U.bm=m;let t=0;const e=S.emps.find(x=>x.id===id);if(e&&sellers().includes(e)){const o=omzet(id);cats().forEach((c,k)=>{const p=c.t?o[k]/c.t*100:0;t+=o[k]*(p>=100?c.b:p>=80?c.a:0)/100})}if(e&&e.role==='adminops'){const d=document.createElement('div');d.innerHTML=zahraCard();t+=+((d.querySelector('h3').textContent.split('·')[1]||'').replace(/[^0-9]/g,''))}U.bm=old;return t};
+if(S&&SES)render();
+})();
+</script>
+<script>
+/* Tahap 2: jadwal, cuti, tukar shift, rekap, bonus ke payroll, rute WA */
+(function(){
+const R=()=>SES&&SES.role,JAM={P:'09:00',S:'11:00',M:'21:00'};
+const i=ABS_ROLES.indexOf('adminops');if(i>=0)ABS_ROLES.splice(i,1);
+const boss=()=>isAp()||R()==='admin',kel=()=>boss()||R()==='adminjual';
+const me=()=>SES.empId||(S.emps.find(e=>e.nama===SES.nama)||{}).id;
+const nm=id=>(S.emps.find(e=>e.id===id)||{nama:'-'}).nama;
+const mo=()=>U.jm||TODAY.slice(0,7),days=m=>new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
+const code=(m,e,d)=>(((S.jdw||{})[m]||{})[e]||[])[d-1]||'';
+function setCode(tgl,e,v){const m=tgl.slice(0,7);S.jdw=S.jdw||{};S.jdw[m]=S.jdw[m]||{};const a=S.jdw[m][e]=S.jdw[m][e]||[];a[+tgl.slice(8)-1]=v}
+const tbl=(h,b)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${b||`<tr><td colspan="${h.length}" class="empty">Belum ada data</td></tr>`}</tbody></table></div>`;
+const bulan=()=>`<label class="f">Bulan<input type="month" data-chg="jm" value="${mo()}"></label>`;
+CH.jm=el=>{if(el.value){U.jm=el.value;render()}};
+const xlsx=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+function jadwal(){const m=mo(),D=[...Array(days(m))].map((_,k)=>k+1);
+ return bulan()+(kel()?`<div class="card"><h3>Upload jadwal (Excel)</h3><p>Kolom nama, lalu tanggal 1 sampai akhir bulan di kolom sebelahnya. Pilih bulan dulu. Kode: P, S, M, X, SKLH, CUTI.</p><input type="file" accept=".xlsx,.xls" data-chg="jUp"></div>`:'')+
+ `<div class="card">${tbl(['Nama',...D],S.emps.map(e=>`<tr><td>${esc(e.nama)}</td>${D.map(d=>`<td>${kel()?`<input size="3" data-chg="jSet" data-e="${e.id}" data-d="${d}" value="${esc(code(m,e.id,d))}">`:esc(code(m,e.id,d))}</td>`).join('')}</tr>`).join(''))}</div>`}
+CH.jSet=el=>{if(!kel())return;setCode(mo()+'-'+pad(+el.dataset.d),el.dataset.e,el.value.trim().toUpperCase());save()};
+CH.jUp=async el=>{const f=el.files&&el.files[0];if(!f||!kel()||el.dataset.busy)return;el.dataset.busy=1;const m=mo();
+ try{await xlsx();const ws=XLSX.read(await f.arrayBuffer()).Sheets;const sh=ws[Object.keys(ws)[0]];
+  (sh['!merges']||[]).forEach(g=>{const c=sh[XLSX.utils.encode_cell(g.s)];if(!c||g.s.r!==g.e.r)return;for(let k=g.s.c+1;k<=g.e.c;k++)sh[XLSX.utils.encode_cell({r:g.s.r,c:k})]={...c}});
+  const rows=XLSX.utils.sheet_to_json(sh,{header:1,defval:''}),miss=[];let n=0;
+  rows.forEach(r=>{const k=r.findIndex(x=>typeof x==='string'&&/^[A-Za-z]{3,}/.test(x.trim()));if(k<0)return;const cs=r.slice(k+1,k+1+days(m)).map(x=>String(x).trim().toUpperCase());
+   if(!cs.some(x=>/^(P|S|M|X|SKLH|CUTI)$/.test(x))||cs.filter(x=>x.length===1).length<3)return;
+   const w=r[k].trim().toLowerCase().split(/\s+/)[0],hit=S.emps.filter(e=>e.nama.toLowerCase().split(/\s+/)[0]===w);
+   if(hit.length!==1){miss.push(r[k]);return}cs.forEach((v,d)=>setCode(m+'-'+pad(d+1),hit[0].id,v));n++});
+  save();render();toast(n+' jadwal masuk'+(miss.length?'. Tidak cocok: '+miss.join(', '):''))
+ }catch(e){console.error(e);toast('File gagal dibaca')}};
+function cuti(){const id=me(),o=S.emps.filter(e=>e.id!==id).map(e=>`<option value="${e.id}">${esc(e.nama)}</option>`).join('');
+ const btn=(a,x)=>`<button class="btn sm pri" data-act="${a}" data-id="${x.id}" data-ok="1">Setujui</button> <button class="btn sm del" data-act="${a}" data-id="${x.id}">Tolak</button>`;
+ const C=(S.cuti||[]).filter(c=>boss()||kel()||c.emp===id).slice().reverse(),T=(S.tukar||[]).filter(t=>kel()||t.a===id||t.b===id).slice().reverse();
+ return `<div class="card"><h3>Ajukan cuti</h3><label class="f">Dari<input type="date" id="c1"></label><label class="f">Sampai<input type="date" id="c2"></label><label class="f">Alasan<input id="c3"></label><button class="btn pri" data-act="cAdd">Ajukan</button></div>
+ <div class="card"><h3>Cuti</h3>${tbl(['Nama','Tanggal','Alasan','Status'],C.map(c=>`<tr><td>${esc(nm(c.emp))}</td><td>${fds(c.dari)} - ${fds(c.sampai)}</td><td>${esc(c.al)}</td><td>${c.st}</td></tr>`).join(''))}</div>
+ <div class="card"><h3>Ajukan tukar shift</h3><label class="f">Tanggal<input type="date" id="t1"></label><label class="f">Rekan<select id="t2">${o}</select></label><button class="btn pri" data-act="tAdd">Ajukan</button></div>
+ <div class="card"><h3>Tukar shift</h3>${tbl(['Tanggal','Pengaju','Rekan','Status'],T.map(t=>`<tr><td>${fds(t.tgl)}</td><td>${esc(nm(t.a))}</td><td>${esc(nm(t.b))}</td><td>${(t.st==='Menunggu rekan'&&t.b===id)?btn('tDec',t):t.st}</td></tr>`).join(''))}</div>`}
+A.cAdd=()=>{const dari=$('#c1').value,sampai=$('#c2').value,al=$('#c3').value.trim(),emp=me();if(!emp||!dari||!sampai||sampai<dari||!al){toast('Lengkapi tanggal dan alasan');return}
+ (S.cuti=S.cuti||[]).push({id:uid('c'),emp,dari,sampai,al,st:'Menunggu'});notify(['direktur'],'Pengajuan cuti',SES.nama+' · '+al,{tipe:'job',tab:'apr'});save();render();toast('Cuti diajukan')};
+A.cDec=b=>{const c=(S.cuti||[]).find(x=>x.id===b.dataset.id);if(!isAp()||!c||c.st!=='Menunggu')return;c.st=b.dataset.ok?'Disetujui':'Ditolak';
+ if(b.dataset.ok)for(let t=c.dari,n=0;t<=c.sampai&&n<92;t=addD(t,1),n++)setCode(t,c.emp,'CUTI');save();render()};
+A.tAdd=()=>{const tgl=$('#t1').value,b=$('#t2').value,a=me();if(!a||!tgl||!b){toast('Pilih tanggal dan rekan');return}
+ if(!code(tgl.slice(0,7),a,+tgl.slice(8))||!code(tgl.slice(0,7),b,+tgl.slice(8))){toast('Jadwal tanggal itu belum ada');return}
+ (S.tukar=S.tukar||[]).push({id:uid('s'),a,b,tgl,st:'Menunggu rekan'});save();render();toast('Menunggu persetujuan rekan')};
+A.tDec=x=>{const t=(S.tukar||[]).find(y=>y.id===x.dataset.id);if(!t)return;const rekan=t.st==='Menunggu rekan'&&t.b===me(),adm=t.st==='Menunggu Direktur'&&isAp();if(!rekan&&!adm)return;
+ if(!x.dataset.ok)t.st='Ditolak';else if(rekan){t.st='Menunggu Direktur';notify(['direktur'],'Tukar shift',nm(t.a)+' dengan '+nm(t.b),{tipe:'job',tab:'apr'})}else{const m=t.tgl.slice(0,7),d=+t.tgl.slice(8),ca=code(m,t.a,d),cb=code(m,t.b,d);setCode(t.tgl,t.a,cb);setCode(t.tgl,t.b,ca);t.st='Disetujui'}save();render()};
+const _ap=V.apr;V.apr=()=>{let h=_ap();if((U.aprsub||'trx')!=='abs'||!isAp())return h;
+ const btn=(a,x)=>`<button class="btn sm pri" data-act="${a}" data-id="${x.id}" data-ok="1">Setujui</button> <button class="btn sm del" data-act="${a}" data-id="${x.id}">Tolak</button>`;
+ const C=(S.cuti||[]).slice().reverse(),T=(S.tukar||[]).filter(t=>t.st!=='Menunggu rekan').reverse();
+ return h+`<div class="card"><h3>Pengajuan cuti (${C.filter(c=>c.st==='Menunggu').length} menunggu)</h3>${tbl(['Nama','Tanggal','Alasan','Status'],C.map(c=>`<tr><td>${esc(nm(c.emp))}</td><td>${fds(c.dari)} - ${fds(c.sampai)}</td><td>${esc(c.al)}</td><td>${c.st==='Menunggu'?btn('cDec',c):c.st}</td></tr>`).join(''))}</div>
+ <div class="card"><h3>Tukar shift (${T.filter(t=>t.st==='Menunggu Direktur').length} menunggu)</h3>${tbl(['Tanggal','Pengaju','Rekan','Status'],T.map(t=>`<tr><td>${fds(t.tgl)}</td><td>${esc(nm(t.a))}</td><td>${esc(nm(t.b))}</td><td>${t.st==='Menunggu Direktur'?btn('tDec',t):t.st}</td></tr>`).join(''))}</div>`};
+function rows(){const m=mo();return S.emps.map(e=>{let k=0,h=0,l=0,a=0,x=0;for(let d=1;d<=days(m);d++){const t=m+'-'+pad(d),c=code(m,e.id,d),r=(S.att[t]||{})[e.id],in_=r&&r.s==='Hadir';if(!c||t>TODAY)continue;
+  if(JAM[c]){k++;if(in_){h++;const j=String(r.in||'').replace('.',':');if(j>JAM[c]||(c==='M'&&j&&j<'12:00'))l++}else if(t<TODAY)a++}else if(in_)x++}
+ return{Nama:e.nama,'Hari kerja':k,Hadir:h,Terlambat:l,'Tidak hadir':a,'Masuk saat libur':x}})}
+function rekap(){const r=rows();return bulan()+`<div class="card"><h3>Rekap sesuai jadwal</h3><button class="btn pri" data-act="jX">Unduh Excel</button>${tbl(Object.keys(r[0]||{Nama:''}),r.map(v=>`<tr>${Object.values(v).map(c=>`<td>${esc(String(c))}</td>`).join('')}</tr>`).join(''))}</div>`}
+A.jX=async()=>{if(!kel())return;try{await xlsx();const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,XLSX.utils.json_to_sheet(rows()),'Rekap');XLSX.writeFile(b,'rekap-shift-'+mo()+'.xlsx')}catch(e){toast('Gagal mengunduh')}};
+A.jT=b=>{U.jt=b.dataset.v;render()};
+const _abs=V.abs;V.abs=()=>{const t=U.jt||'a',it=[['a','Absensi'],['j','Jadwal Kerja'],['c','Cuti & Tukar Shift']].concat(kel()?[['r','Rekap Shift']]:[]);
+ return `<div class="tabs">${it.map(x=>`<button class="chip" aria-pressed="${t===x[0]}" data-act="jT" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`+(t==='j'?jadwal():t==='c'?cuti():t==='r'&&kel()?rekap():_abs())};
+/* Bonus ke draft payroll */
+if(V.payroll){const _p=V.payroll;V.payroll=()=>(['adminjual','admin'].includes(R())?'<div class="card"><button class="btn" data-act="payBonus">Masukkan bonus ke draft gaji yang sedang dibuka</button></div>':'')+_p()}
+A.payBonus=()=>{const p=(S.pay||[]).find(x=>x.id===U.payId);if(!p||!['adminjual','admin'].includes(R())){toast('Buka salah satu payroll dulu');return}let n=0;
+ p.rows.forEach(r=>{if(!['Draft','Ditolak',undefined].includes(r.st))return;const jml=Math.round(bonusOf(r.eid,p.bln)),old=sum(r.extra.filter(x=>x.n==='Bonus target'),x=>x.jml);
+  r.extra=r.extra.filter(x=>x.n!=='Bonus target');if(jml){r.extra.push({n:'Bonus target',jenis:'Tambahan',jml});n++}r.tambah+=jml-old;r.total+=jml-old});save();render();toast('Bonus masuk ke '+n+' karyawan')};
+/* Rute teknisi via WA */
+const _job=V.job;V.job=()=>_job()+`<div class="card"><h3>Kirim rute hari ini</h3>${S.emps.filter(e=>isTek(e)).map(e=>{const L=S.orders.filter(o=>o.teknisi===e.id&&o.tgl===TODAY);if(!L.length)return '';
+ const tx='Rute '+e.nama+' '+fd(TODAY)+'\n'+L.map((o,k)=>(k+1)+'. '+o.nama+' - '+o.layanan+'\n'+o.alamat+'\nhttps://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.alamat)).join('\n');
+ return `<a class="btn sm" target="_blank" rel="noopener" href="${esc(e.hp?waLink(e.hp,tx):'https://wa.me/?text='+encodeURIComponent(tx))}">${esc(e.nama)} (${L.length})</a> `}).join('')||'Belum ada job hari ini.'}</div>`;
+if(S&&SES)render();
+})();
+</script>
+<script>
 /* Edit jurnal oleh admin */
 (function(){
-const boleh=()=>!!SES&&['admin','adminjual','adminops','direktur'].includes(SES.role);
+const boleh=()=>!!SES&&['adminjual','direktur'].includes(SES.role);
 const _d=A.jrDet,_a=A.apDet;
 A.jrDet=(b,e)=>{_d(b,e);if(!boleh())return;const tx=S.tx.filter(t=>jKey(t)===b.dataset.key),h=$('#modal h2');if(!h||!tx.length)return;
  h.parentNode.insertAdjacentHTML('beforeend','<div style="margin-top:12px"><b>Ubah jurnal</b>'+tx.map(t=>`<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(t.ket)} · ${rp(t.jml)}</span><button class="btn sm" data-act="jrUbah" data-id="${t.id}">Ubah</button></div>`).join('')+'</div>')};
