@@ -36,12 +36,12 @@ EMO.payroll='💰';
 function absOf(eid,mo){
  /* Jatah libur per orang (bebas harinya): hari tanpa absen dihitung libur dulu sampai jatah habis; sisanya baru Alpa */
  const [y,m]=mo.split('-').map(Number),dim=new Date(y,m,0).getDate(),jt=Math.max(0,num(cfg().libur)),o={hk:Math.max(1,dim-jt),h:0,tl:0,iz:0,sk:0,al:0,mn:0,lb:0,jt:jt};
- let kosong=0;
+ let kosong=0;const jd=((S.jdw||{})[mo]||{})[eid];if(jd)o.jt=0; /* ada jadwal: libur mengikuti jadwal */
  for(let d=1;d<=dim;d++){const t=mo+'-'+pad(d);if(t>TODAY)continue;
   const a=(S.att[t]||{})[eid],lb=((S.lbr||{})[t]||{})[eid];
-  if(!a){if(t<TODAY&&!(lb&&lb.in))kosong++;continue} /* hari ini belum absen tidak dihitung; hari yang ada absen lembur dianggap masuk */
+  if(!a){if(t<TODAY&&!(lb&&lb.in)&&(!jd||['P','S','M'].includes(jd[d-1])))kosong++;continue} /* hari ini belum absen tidak dihitung; hari yang ada absen lembur dianggap masuk */
   if(a.s==='Hadir'){o.h++;if(isLate(a))o.tl++}else if(a.s==='Izin')o.iz++;else if(a.s==='Sakit')o.sk++;else if(a.s==='Menunggu')o.mn++;else o.al++}
- o.lb=kosong;o.al+=Math.max(0,kosong-jt);return o}
+ o.lb=kosong;o.al+=Math.max(0,kosong-o.jt);return o}
 function lbrOfMo(eid,mo){const L=S.lbr||{};let ms=0,n=0;
  Object.keys(L).forEach(t=>{if(!t.startsWith(mo))return;const l=(L[t]||{})[eid];if(l&&l.in&&l.out){ms+=lbrMs(t,l);n++}});
  return{jam:Math.round(ms/36e5*100)/100,n}}
