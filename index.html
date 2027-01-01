@@ -4177,5 +4177,19 @@ let shown={};const cek=()=>{if(!S||!SES||!$('#modal').hidden||shown[K()])return;
  modal(`<h2 style="font-size:20px">Aplikasi sudah diperbarui</h2><ul><li>Menu Absensi: ada Jadwal Kerja, Cuti dan Tukar Shift.</li><li>Cuti dan tukar shift disetujui Direktur.</li><li>Jam terlambat mengikuti shift pada jadwal (P, S, M).</li><li>Menu tiap admin diatur ulang sesuai tugas.</li><li>Target penjualan dan bonus ada di menu Kinerja.</li></ul><button class="btn pri" data-act="upOk">Mengerti</button>`)};
 setInterval(cek,1500)})();
 </script>
+<script>
+/* Admin Keuangan & Sales: order teknisi di Dashboard hanya bisa dilihat */
+(function(){
+const ro=()=>!!SES&&SES.role==='adminops',no=()=>toast('Order teknisi hanya bisa dilihat');
+const _d=V.dash;V.dash=function(){const h=_d.apply(this,arguments);if(!ro())return h;
+ const t=document.createElement('template');t.innerHTML=h;
+ t.content.querySelectorAll('select[data-chg="ost"]').forEach(s=>{const o=S.orders.find(x=>x.id===s.dataset.id);const p=document.createElement('span');p.className='pill p-'+(o?o.status:'');p.textContent=o?o.status:'';s.replaceWith(p)});
+ t.content.querySelectorAll('[data-act="editOrder"],[data-act="delOrder"],[data-act="newOrder"],[data-act="jobEd"],[data-act="jobNew"]').forEach(b=>b.remove());
+ return t.innerHTML};
+['editOrder','delOrder','newOrder','jobEd','jobNew'].forEach(k=>{const f=A[k];if(f)A[k]=function(){return ro()?no():f.apply(this,arguments)}});
+['ost','jobAs'].forEach(k=>{const f=CH[k];if(f)CH[k]=function(){if(ro()){no();render();return}return f.apply(this,arguments)}});
+if(S&&SES)render();
+})();
+</script>
 </body>
 </html>
