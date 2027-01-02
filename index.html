@@ -4096,9 +4096,9 @@ const tbl=(h,b)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).
 const bulan=()=>`<label class="f">Bulan<input type="month" data-chg="jm" value="${mo()}"></label>`;
 CH.jm=el=>{if(el.value){U.jm=el.value;render()}};
 const xlsx=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
-function jadwal(){const m=mo(),D=[...Array(days(m))].map((_,k)=>k+1);
+function jadwal(){const semua=boss()||['adminjual','adminops','warehouse'].includes(R()),daftar=semua?S.emps:S.emps.filter(e=>e.id===me()),m=mo(),D=[...Array(days(m))].map((_,k)=>k+1);
  return bulan()+(kel()?`<div class="card"><h3>Upload jadwal (Excel)</h3><p>Kolom nama, lalu tanggal 1 sampai akhir bulan di kolom sebelahnya. Pilih bulan dulu. Kode: P, S, M, X, SKLH, CUTI.</p><button class="btn" data-act="jTpl">Unduh template Excel</button> <input type="file" accept=".xlsx,.xls" data-chg="jUp"></div>`:'')+
- `<div class="card">${tbl(['Nama',...D],S.emps.map(e=>`<tr><td>${esc(e.nama)}</td>${D.map(d=>`<td>${kel()?`<input size="3" data-chg="jSet" data-e="${e.id}" data-d="${d}" value="${esc(code(m,e.id,d))}">`:esc(code(m,e.id,d))}</td>`).join('')}</tr>`).join(''))}</div>`}
+ `<div class="card">${tbl(['Nama',...D],daftar.map(e=>`<tr><td>${esc(e.nama)}</td>${D.map(d=>`<td>${kel()?`<input size="3" data-chg="jSet" data-e="${e.id}" data-d="${d}" value="${esc(code(m,e.id,d))}">`:esc(code(m,e.id,d))}</td>`).join('')}</tr>`).join(''))}</div>`}
 CH.jSet=el=>{if(!kel())return;setCode(mo()+'-'+pad(+el.dataset.d),el.dataset.e,el.value.trim().toUpperCase());save()};
 CH.jUp=async el=>{const f=el.files&&el.files[0];if(!f||!kel()||el.dataset.busy)return;el.dataset.busy=1;const m=mo();
  try{await xlsx();const ws=XLSX.read(await f.arrayBuffer()).Sheets;const sh=ws[Object.keys(ws)[0]];
@@ -4188,6 +4188,17 @@ const _d=V.dash;V.dash=function(){const h=_d.apply(this,arguments);if(!ro())retu
  return t.innerHTML};
 ['editOrder','delOrder','newOrder','jobEd','jobNew'].forEach(k=>{const f=A[k];if(f)A[k]=function(){return ro()?no():f.apply(this,arguments)}});
 ['ost','jobAs'].forEach(k=>{const f=CH[k];if(f)CH[k]=function(){if(ro()){no();render();return}return f.apply(this,arguments)}});
+if(S&&SES)render();
+})();
+</script>
+<script>
+/* Admin Keuangan: satu menu Keuangan & Jurnal dengan dua tab */
+(function(){
+const amel=()=>!!SES&&SES.role==='adminops';
+const _at=allowedTabs;allowedTabs=function(){const t=_at();if(!amel())return t;
+ return t.filter(x=>x[0]!=='jur').map(x=>x[0]==='keu'?['keu','Keuangan & Jurnal']:x)};
+const _ke=V.keu;V.keu=function(){if(!amel())return _ke.apply(this,arguments);
+ return subBar('keusub',[['ringkas','Ringkasan'],['jur','Jurnal']])+(U.keusub==='jur'?V.jur():_ke.apply(this,arguments))};
 if(S&&SES)render();
 })();
 </script>
