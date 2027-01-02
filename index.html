@@ -4032,10 +4032,10 @@ const R=()=>SES&&SES.role;
 ROLE_L.adminops='Admin Keuangan & Sales';ROLE_L.adminjual='Admin Kasir & CS';
 if(typeof REG_ROLES!=='undefined')REG_ROLES.forEach(r=>{if(ROLE_L[r[0]]&&/^admin(jual|ops)$/.test(r[0]))r[1]=ROLE_L[r[0]]});
 const MENU={adminops:['dash','dkeu','keu','jur','inv','cetak','pnw','lap','kin','payroll','abs'],
- adminjual:['dash','job','kas','inv','cetak','wa','srt','sewa','kin','payroll','abs']};
+ adminjual:['dash','job','kas','dpx','inv','cetak','wa','srt','sewa','kin','payroll','abs']};
 const _at=allowedTabs;allowedTabs=function(){const t=_at(),m=MENU[R()];if(!m)return t;
  const all=t.concat(TABS2.filter(x=>m.includes(x[0])&&!t.some(y=>y[0]===x[0])));
- return all.filter(x=>m.includes(x[0]))};
+ return all.filter(x=>m.includes(x[0])||['akun','pcp'].includes(x[0]))};
 /* Zahra: hanya slip gaji sendiri */
 if(V.payroll){const _p=V.payroll;V.payroll=()=>{if(R()==='adminjual')U.paysub='slip';return _p()}}
 
@@ -4200,6 +4200,27 @@ const _at=allowedTabs;allowedTabs=function(){const t=_at();if(!amel())return t;
 const _ke=V.keu;V.keu=function(){if(!amel())return _ke.apply(this,arguments);
  return subBar('keusub',[['ringkas','Ringkasan'],['jur','Jurnal']])+(U.keusub==='jur'?V.jur():_ke.apply(this,arguments))};
 if(S&&SES)render();
+})();
+</script>
+<script>
+/* Kirim invoice sebagai PDF */
+(function(){
+const muat=(u,ada)=>ada()?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/'+u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const lib=async()=>{await muat('html2canvas/1.4.1/html2canvas.min.js',()=>window.html2canvas);await muat('jspdf/2.5.1/jspdf.umd.min.js',()=>window.jspdf)};
+let siap={};
+const buat=async i=>{await lib();const d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;width:800px;padding:24px;background:#fff;color:#000';d.innerHTML=invHTML(i);document.body.appendChild(d);
+ try{const c=await html2canvas(d,{scale:2,backgroundColor:'#fff'});const p=new jspdf.jsPDF('p','mm','a4'),W=190,H=277,h=c.height*W/c.width,img=c.toDataURL('image/jpeg',.92);
+ if(h<=H*1.08){const k=Math.min(1,H/h);p.addImage(img,'JPEG',10+(W-W*k)/2,10,W*k,h*k)}
+ else for(let y=0,n=0;y<h;y+=H,n++){if(n)p.addPage();p.addImage(img,'JPEG',10,10-y,W,h);p.setFillColor(255,255,255);p.rect(0,0,210,10,'F');p.rect(0,287,210,10,'F')}
+ return new File([p.output('blob')],String(i.no).replace(/[^\w-]+/g,'-')+'.pdf',{type:'application/pdf'})}finally{d.remove()}};
+A.invImg=async b=>{const i=S.inv.find(x=>x.id===b.dataset.id);if(!i)return;
+ try{if(!siap[i.id]){b.textContent='Menyiapkan...';siap[i.id]=await buat(i);b.textContent='Kirim PDF sekarang';return}
+  const f=siap[i.id];delete siap[i.id];b.textContent='Kirim PDF invoice';
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:invText(i)});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();toast('PDF terunduh. Lampirkan di chat WhatsApp.')
+ }catch(e){if(e.name!=='AbortError'){console.error(e);toast('Gagal menyiapkan PDF')}b.textContent='Kirim PDF invoice'}};
+new MutationObserver(()=>{const c=document.querySelector('#modal [data-act="cpInv"]');if(!c||c.parentNode.querySelector('[data-act="invImg"]'))return;siap={};
+ c.insertAdjacentHTML('beforebegin',`<button class="btn wa" data-act="invImg" data-id="${c.dataset.id}">Kirim PDF invoice</button>`)}).observe($('#modal'),{childList:true,subtree:true});
 })();
 </script>
 </body>
